@@ -9,6 +9,7 @@
         <option value="expense">支出</option>
         <option value="income">收入</option>
         <option value="zibao">孜保</option>
+        <option value="zi">孜</option>
         <option value="transfer">轉帳</option>
       </select>
       <select v-model="filterCategory" class="filter-select filter-category">
@@ -222,7 +223,7 @@
             </div>
             <div class="modal-content">
               <p style="font-size: 13px; color: var(--ink-light); margin-bottom: 16px;">
-                系統會自動將範圍內「未結算」的孜保支出除以2，並轉為一般支出。
+                系統會自動結算範圍內「未結算」的孜保平分與孜代墊，並轉為一般紀錄。
               </p>
               
               <div class="edit-group date-group" style="margin-bottom: 16px;">
@@ -234,20 +235,21 @@
               </div>
 
               <div style="background: rgba(255,255,255,0.05); padding: 12px; border-radius: 8px; margin-bottom: 16px; border: 1px dashed var(--border);">
-                <template v-if="unsettledZibaoEntries.length > 0">
+                <template v-if="unsettledSettlementEntries.length > 0">
                   <p style="margin: 0 0 4px; font-size: 13px; font-weight: 600;">預覽結果：</p>
                   <p style="margin: 0; font-size: 13px; color: var(--ink-light); line-height: 1.6;">
-                    找到 <strong>{{ unsettledZibaoEntries.length }}</strong> 筆未結算支出，原始總額 <strong style="color: var(--danger); font-family: var(--font-pixel);">{{ formatCurrency(settleTotalOriginal) }}</strong>。<br>
-                    結算後將轉為您個人的支出，總額 <strong style="color: var(--success); font-family: var(--font-pixel);">{{ formatCurrency(settleTotalNew) }}</strong>。
+                    孜保平分 <strong>{{ unsettledZibaoEntries.length }}</strong> 筆，原始總額 <strong style="color: var(--danger); font-family: var(--font-pixel);">{{ formatCurrency(settleZibaoOriginal) }}</strong>，個人支出 <strong style="color: var(--success); font-family: var(--font-pixel);">{{ formatCurrency(settleZibaoPersonal) }}</strong>。<br>
+                    保代墊 <strong>{{ unsettledZiEntries.length }}</strong> 筆，應收 <strong style="color: var(--primary); font-family: var(--font-pixel);">{{ formatCurrency(settleZiReceivable) }}</strong>。<br>
+                    本次應向孜收 <strong style="color: var(--primary); font-family: var(--font-pixel);">{{ formatCurrency(settleTotalReceivable) }}</strong>。
                   </p>
                 </template>
                 <p v-else style="margin: 0; color: var(--ink-light); text-align: center; font-size: 13px;">
-                  此期間沒有需要結算的孜保支出
+                  此期間沒有需要結算的孜保支出或孜代墊
                 </p>
               </div>
 
               <div class="modal-actions">
-                <button class="btn primary" @click="confirmZibaoSettlement" type="button" :disabled="unsettledZibaoEntries.length === 0 || isSettling">
+                <button class="btn primary" @click="confirmZibaoSettlement" type="button" :disabled="unsettledSettlementEntries.length === 0 || isSettling">
                   {{ isSettling ? '結算中...' : '確認結算' }}
                 </button>
                 <button class="btn" @click="closeSettleModal" type="button" :disabled="isSettling">取消</button>
@@ -333,12 +335,16 @@ const {
 
 const typeClass = (entry: ExpenseEntry) => {
   if (isTransferEntry(entry)) return 'type-transfer'
-  return entry.sub_type === 'zibao' ? 'type-zibao' : 'type-general'
+  if (entry.sub_type === 'zibao') return 'type-zibao'
+  if (entry.sub_type === 'zi') return 'type-zi'
+  return 'type-general'
 }
 
 const typeLabel = (entry: ExpenseEntry) => {
   if (isTransferEntry(entry)) return '轉帳'
-  return entry.sub_type === 'zibao' ? '孜保' : '一般'
+  if (entry.sub_type === 'zibao') return '孜保'
+  if (entry.sub_type === 'zi') return '孜'
+  return '一般'
 }
 
 const categoryLabel = (category?: string | null) => {
@@ -353,6 +359,7 @@ const filteredEntries = computed(() => {
     list = list.filter((entry) => {
       if (filterType.value === 'transfer') return isTransferEntry(entry)
       if (filterType.value === 'zibao') return entry.sub_type === 'zibao' && !isTransferEntry(entry)
+      if (filterType.value === 'zi') return entry.sub_type === 'zi' && !isTransferEntry(entry)
       if (filterType.value === 'income') return entry.amount < 0 && !isTransferEntry(entry)
       if (filterType.value === 'expense') return entry.amount >= 0 && !isTransferEntry(entry)
       return true
@@ -488,17 +495,33 @@ const unsettledZibaoEntries = computed(() => {
   })
 })
 
-const settleTotalOriginal = computed(() => unsettledZibaoEntries.value.reduce((sum, e) => sum + e.amount, 0))
-const settleTotalNew = computed(() => unsettledZibaoEntries.value.reduce((sum, e) => sum + Math.round(e.amount / 2), 0))
+const unsettledZiEntries = computed(() => {
+  if (!settleStartDate.value || !settleEndDate.value) return []
+  return entries.value.filter(e => {
+    return e.date >= settleStartDate.value &&
+           e.date <= settleEndDate.value &&
+           e.sub_type === 'zi' &&
+           e.amount > 0 &&
+           !(e.note?.includes('[已結算]')) &&
+           !isTransferEntry(e)
+  })
+})
+
+const unsettledSettlementEntries = computed(() => [...unsettledZibaoEntries.value, ...unsettledZiEntries.value])
+const settleZibaoOriginal = computed(() => unsettledZibaoEntries.value.reduce((sum, e) => sum + e.amount, 0))
+const settleZibaoPersonal = computed(() => unsettledZibaoEntries.value.reduce((sum, e) => sum + Math.round(e.amount / 2), 0))
+const settleZiReceivable = computed(() => unsettledZiEntries.value.reduce((sum, e) => sum + e.amount, 0))
+const settleTotalReceivable = computed(() => unsettledZibaoEntries.value.reduce((sum, e) => sum + Math.round(e.amount / 2), 0) + settleZiReceivable.value)
 
 const confirmZibaoSettlement = async () => {
-  const targets = [...unsettledZibaoEntries.value]
+  const targets = [...unsettledSettlementEntries.value]
   if (targets.length === 0) return
   isSettling.value = true
   try {
     for (const entry of targets) {
-      const newAmount = Math.round(entry.amount / 2)
-      const settledTag = `[已結算，原價: $${entry.amount}]`
+      const isZi = entry.sub_type === 'zi'
+      const newAmount = isZi ? 0 : Math.round(entry.amount / 2)
+      const settledTag = isZi ? `[已結算，原價: $${entry.amount}，孜應收: $${entry.amount}]` : `[已結算，原價: $${entry.amount}，孜保平分: $${newAmount}]`
       await updateEntry({
         ...entry,
         amount: newAmount,
@@ -508,7 +531,7 @@ const confirmZibaoSettlement = async () => {
     }
     zibaoSettleModalOpen.value = false
     vibrate([20, 10, 20])
-    success(`成功結算 ${targets.length} 筆孜保支出`)
+    success(`成功結算 ${targets.length} 筆孜保紀錄`)
   } catch (err) {
     danger(`結算發生錯誤：${(err as Error).message}`)
   } finally {
@@ -571,6 +594,11 @@ defineExpose({ openBulkDelete, openSettleModal })
   background: rgba(168, 85, 247, 0.15);
   border: 1px solid rgba(168, 85, 247, 0.3);
   text-shadow: 0 0 8px rgba(168, 85, 247, 0.4);
+}
+.type-zi {
+  color: var(--danger);
+  background: rgba(225, 29, 72, 0.12);
+  border: 1px solid rgba(225, 29, 72, 0.25);
 }
 .type-transfer {
   color: var(--cursed-cyan);

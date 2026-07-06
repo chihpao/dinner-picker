@@ -62,15 +62,17 @@
         </div>
       </div>
 
-      <div v-if="form.type === 'expense'" class="zibao-toggle-row">
+      <div v-if="form.type === 'expense'" class="subtype-toggle-row">
         <button
+          v-for="option in subTypeOptions"
+          :key="option.value"
           type="button"
-          class="zibao-pill"
-          :class="{ active: form.sub_type === 'zibao' }"
-          @click="form.sub_type = form.sub_type === 'zibao' ? 'general' : 'zibao'"
+          class="subtype-pill"
+          :class="{ active: form.sub_type === option.value }"
+          @click="form.sub_type = option.value"
         >
-          <span class="zibao-pill-indicator"></span>
-          <span class="zibao-pill-label">{{ form.sub_type === 'zibao' ? '孜保平分' : '一般' }}</span>
+          <span class="subtype-pill-indicator"></span>
+          <span class="subtype-pill-label">{{ option.label }}</span>
         </button>
       </div>
 
@@ -157,7 +159,7 @@
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { EXPENSE_CATEGORIES } from '~/stores/expenses'
+import { EXPENSE_CATEGORIES, type ExpenseSubType } from '~/stores/expenses'
 import { toISODate, vibrate } from '~/utils'
 import { useToast } from '~/composables/useToast'
 
@@ -202,6 +204,11 @@ const dateChips = [
   { days: 1, label: '昨天' },
   { days: 2, label: '前天' },
 ]
+const subTypeOptions: { value: Exclude<ExpenseSubType, 'transfer'>, label: string }[] = [
+  { value: 'general', label: '一般' },
+  { value: 'zibao', label: '孜保平分' },
+  { value: 'zi', label: '孜' },
+]
 
 const form = reactive({
   date: toISODate(new Date()),
@@ -211,7 +218,7 @@ const form = reactive({
   from_account_id: '',
   to_account_id: '',
   type: 'expense' as 'expense' | 'income' | 'transfer',
-  sub_type: 'general',
+  sub_type: 'general' as Exclude<ExpenseSubType, 'transfer'>,
   category: '',
 })
 
@@ -258,7 +265,10 @@ const resetForm = () => {
   form.category = ''
 }
 
-watch(() => form.type, () => vibrate(10))
+watch(() => form.type, () => {
+  if (form.type !== 'expense') form.sub_type = 'general'
+  vibrate(10)
+})
 watch(() => form.sub_type, () => vibrate(10))
 
 const handleSubmit = async () => {
@@ -400,16 +410,19 @@ const handleSubmit = async () => {
   gap: 12px;
 }
 
-.zibao-toggle-row {
-  display: flex;
-  align-items: center;
+.subtype-toggle-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.zibao-pill {
+.subtype-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 6px 14px 6px 8px;
+  min-height: 40px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: rgba(255, 255, 255, 0.05);
@@ -422,19 +435,19 @@ const handleSubmit = async () => {
   letter-spacing: 0.04em;
 }
 
-.zibao-pill:hover {
+.subtype-pill:hover {
   border-color: rgba(147, 51, 234, 0.3);
   background: rgba(255, 255, 255, 0.1);
 }
 
-.zibao-pill.active {
+.subtype-pill.active {
   border-color: rgba(225, 29, 72, 0.5);
   background: rgba(88, 28, 135, 0.2);
   color: var(--danger);
   box-shadow: 0 2px 8px rgba(225, 29, 72, 0.2);
 }
 
-.zibao-pill-indicator {
+.subtype-pill-indicator {
   display: block;
   width: 18px;
   height: 18px;
@@ -444,7 +457,7 @@ const handleSubmit = async () => {
   flex-shrink: 0;
 }
 
-.zibao-pill.active .zibao-pill-indicator {
+.subtype-pill.active .subtype-pill-indicator {
   background: var(--danger);
   box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.2);
 }

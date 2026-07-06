@@ -64,6 +64,7 @@
             <select v-model="editForm.sub_type">
               <option value="general">一般</option>
               <option value="zibao">孜保平分</option>
+              <option value="zi">孜</option>
             </select>
           </label>
           <label class="input-label" v-else-if="isEditingTransfer">
@@ -101,7 +102,7 @@
 import { reactive, computed, watch, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import type { ExpenseEntry } from '~/stores/expenses'
-import { EXPENSE_CATEGORIES, useExpensesStore } from '~/stores/expenses'
+import { EXPENSE_CATEGORIES, useExpensesStore, type ExpenseSubType } from '~/stores/expenses'
 import { useAccountsStore } from '~/stores/accounts'
 import { useToast } from '~/composables/useToast'
 import { isTransferEntry, toISODate, vibrate } from '~/utils'
@@ -129,7 +130,7 @@ const editForm = reactive({
   note: '',
   account_id: '',
   type: 'expense' as 'expense' | 'income',
-  sub_type: 'general',
+  sub_type: 'general' as ExpenseSubType,
   category: '',
 })
 
@@ -162,7 +163,7 @@ const saveEdit = async () => {
   if (!editForm.date) return danger('請選擇日期')
   
   const finalAmount = editForm.type === 'income' ? -Math.abs(editForm.amount) : Math.abs(editForm.amount)
-  const nextSubType = isEditingTransfer.value ? 'transfer' : editForm.sub_type
+  const nextSubType = isEditingTransfer.value ? 'transfer' : (editForm.type === 'expense' ? editForm.sub_type : 'general')
 
   await updateEntry({
     ...props.entry,

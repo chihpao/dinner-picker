@@ -143,12 +143,13 @@ Use CSS vars from `assets/css/main.css`:
 
 ### 11.1 資料模型
 
-`ExpenseEntry.sub_type` 欄位只有三種有效值：
+`ExpenseEntry.sub_type` 欄位只有四種有效值：
 
 | 值 | 意義 | 建立場景 |
 |---|---|---|
 | `'general'` | 一般記帳（預設值） | 新增支出/收入時 |
 | `'zibao'` | 孜保平分 | 使用者在類型下拉選擇「孜保平分」 |
+| `'zi'` | 孜代墊 | 使用者在類型下拉選擇「孜」 |
 | `'transfer'` | 轉帳 | 轉帳功能自動寫入 |
 
 - 當 `sub_type` 為 `null`/`undefined` 時，一律回退為 `'general'`（`entry.sub_type ?? 'general'`）。
@@ -164,27 +165,29 @@ const isTransferEntry = (entry: { sub_type?: string, note?: string | null }) => 
 ```
 
 - 此函式存在於 `utils/index.ts`（推薦）、`stores/expenses.ts` 和 `ExpenseList.vue` 等處，**邏輯必須一致**。
-- `sub_type === 'zibao'` **不是**轉帳。
+- `sub_type === 'zibao'` 和 `sub_type === 'zi'` **不是**轉帳。
 
 ### 11.3 ExpenseForm.vue — 新增記帳
 
-- 類型下拉（`一般` / `孜保平分`）**僅在非轉帳模式下顯示**（`form.type !== 'transfer'`）。
+- 類型下拉（`一般` / `孜保平分` / `孜`）**僅在支出且非轉帳模式下顯示**（`form.type === 'expense'`）。
 - 轉帳模式固定寫入 `sub_type: 'transfer'`，不顯示此下拉。
 - 提交後 `resetForm()` 將 `sub_type` 重置為 `'general'`。
 
 ### 11.4 ExpenseList.vue — 列表顯示與篩選
 
-**類型徽章**（判斷優先順序：轉帳 > 孜保 > 一般）：
+**類型徽章**（判斷優先順序：轉帳 > 孜保 > 孜 > 一般）：
 - `type-general`：灰底灰字，文字「一般」
 - `type-zibao`：淺紫底紫字（`var(--primary)`），文字「孜保」
+- `type-zi`：淺紅底紅字，文字「孜」
 - `type-transfer`：淺藍底藍字，文字「轉帳」
 
 **篩選邏輯**：
 - 選「孜保」篩選時：`entry.sub_type === 'zibao' && !isTransferEntry(entry)`
+- 選「孜」篩選時：`entry.sub_type === 'zi' && !isTransferEntry(entry)`
 
 **編輯表單規則**：
 - 轉帳紀錄的 sub_type **不可修改**，顯示為唯讀「轉帳」。
-- 只有「支出」類型且非轉帳時，才能選擇「一般 / 孜保平分」。
+- 只有「支出」類型且非轉帳時，才能選擇「一般 / 孜保平分 / 孜」。
 - 收入類型時，不顯示 sub_type 選單。
 - 儲存時：轉帳紀錄永遠保持 `sub_type: 'transfer'`。
 
@@ -206,6 +209,15 @@ const zibaoSummaries = computed(() => calculateSummaries((e) => e.sub_type === '
 | 提示文字 | `本週平均 = 本週孜保支出 ÷ 2` |
 | 視覺 | `.highlight` 樣式：淺紫邊框 `#c7c6f7` + 漸層背景，金額文字紫色 |
 
+**孜模式行為**：
+
+| 行為 | 說明 |
+|---|---|
+| 記帳語意 | 使用者先幫女朋友出的支出 |
+| 統計摘要 | 不納入孜保平均，只作為一般支出進入總覽，直到結算 |
+| 結算 | 金額改為 `0`，`sub_type` 改為 `'general'`，備註加上已結算、原價與孜應收金額 |
+| 應收預覽 | 結算 modal 需把孜保平分的一半加上孜代墊全額，顯示為本次應向女朋友收 |
+
 ### 11.6 Supabase 同步
 
 所有讀寫 Supabase 時都帶上 `sub_type`，null 回退為 `'general'`。
@@ -213,11 +225,11 @@ const zibaoSummaries = computed(() => calculateSummaries((e) => e.sub_type === '
 
 ### 11.7 不可違反的規則
 
-1. `sub_type` 只有三種值：`'general'`、`'zibao'`、`'transfer'`，不要新增。
+1. `sub_type` 只有四種值：`'general'`、`'zibao'`、`'zi'`、`'transfer'`，不要新增。
 2. 轉帳紀錄永遠是 `sub_type: 'transfer'`，不可改為其他值。
 3. 孜保平均是**除以 2**（兩人平分），不是除以天數。
 4. 孜保模式只看**週**，不可擴展到月或年。
 5. 統計計算順序：排除轉帳 → 再篩選孜保，順序不可反。
-6. 類型下拉只在支出/收入（非轉帳）時顯示。
+6. 類型下拉只在支出（非轉帳）時顯示。
 7. 編輯轉帳紀錄時 sub_type 是唯讀的。
 8. `isTransferEntry()` 在所有檔案中邏輯必須一致。

@@ -10,6 +10,7 @@ export const EXPENSE_CATEGORIES = [
 ] as const
 
 export type ExpenseCategory = typeof EXPENSE_CATEGORIES[number]['value']
+export type ExpenseSubType = 'general' | 'zibao' | 'zi' | 'transfer'
 
 export interface ExpenseEntry {
   id: string
@@ -19,7 +20,7 @@ export interface ExpenseEntry {
   createdAt: number
   user_id: string
   account_id?: string | null
-  sub_type?: string
+  sub_type?: ExpenseSubType
   category?: string | null
 }
 

@@ -1,5 +1,6 @@
 <template>
-  <header class="hero" :class="{ 'hero--expenses': isExpenses }">
+  <header class="hero" :class="{ 'hero--expenses': isExpenses, 'hero--has-bg': !!bgImage }">
+    <div v-if="bgImage" class="hero-bg" :style="{ backgroundImage: `url(${bgImage})` }"></div>
     <div class="hero-header">
       <div class="hero-title-wrap">
         <NuxtLink
@@ -12,7 +13,7 @@
           <IconArrowLeft />
         </NuxtLink>
         <div class="hero-heading">
-          <h1>{{ title }}</h1>
+          <h1 class="cursed-text">{{ title }}</h1>
           <p class="hero-subtitle">{{ subtitle || todayLabel }}</p>
         </div>
       </div>
@@ -57,12 +58,13 @@
 import { storeToRefs } from 'pinia'
 import IconArrowLeft from '~/components/icons/IconArrowLeft.vue'
 
-const { backTo, hideAuth = false, subtitle } = defineProps<{
+const { backTo, hideAuth = false, subtitle, bgImage } = defineProps<{
   title: string
   isExpenses?: boolean
   backTo?: string
   hideAuth?: boolean
   subtitle?: string
+  bgImage?: string
 }>()
 
 const authStore = useAuthStore()
@@ -111,6 +113,24 @@ onUnmounted(() => document.removeEventListener('click', handleDocumentClick))
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   transition: all 0.3s var(--ease-snappy);
+  overflow: hidden;
+}
+
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.12;
+  filter: contrast(1.2) saturate(0.6);
+  mix-blend-mode: luminosity;
+  pointer-events: none;
+  z-index: 0;
+  animation: cursedFlicker 8s infinite;
+}
+
+.hero--has-bg::before {
+  background: radial-gradient(ellipse at top left, rgba(147, 51, 234, 0.25) 0%, rgba(5, 2, 10, 0.6) 70%);
 }
 
 .hero::before {

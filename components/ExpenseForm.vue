@@ -153,7 +153,13 @@
       </div>
     </form>
 
-
+    <AppSuccessAnimation
+      ref="successAnimRef"
+      :amount="successAmount"
+      :label="successLabel"
+      :duration="700"
+      @complete="onSuccessComplete"
+    />
   </section>
 </template>
 
@@ -162,6 +168,7 @@ import { storeToRefs } from 'pinia'
 import { EXPENSE_CATEGORIES, type ExpenseSubType } from '~/stores/expenses'
 import { toISODate, vibrate } from '~/utils'
 import { useToast } from '~/composables/useToast'
+import AppSuccessAnimation from '~/components/AppSuccessAnimation.vue'
 
 const props = withDefaults(defineProps<{
   defaultRedirect?: string
@@ -188,6 +195,17 @@ const { summaries } = storeToRefs(expensesStore)
 const { addEntry } = expensesStore
 
 const { success, danger } = useToast()
+
+const successAnimRef = ref<InstanceType<typeof AppSuccessAnimation> | null>(null)
+const successAmount = ref(0)
+const successLabel = ref('')
+
+const onSuccessComplete = () => {
+  success(successLabel.value)
+  if (redirectPath.value) {
+    router.push(redirectPath.value)
+  }
+}
 
 const submitting = ref(false)
 const signInRedirect = computed(() => props.signInRedirectTo)
@@ -336,10 +354,18 @@ const handleSubmit = async () => {
     }
 
     vibrate([10, 50, 20])
-    success(`成功儲存${submitBtnText.value}`)
+    const submittedLabel = `成功儲存${submitBtnText.value}`
+    const submittedAmount = Math.round(Math.abs(form.amount || 0))
     resetForm()
-    if (redirectPath.value) {
-      router.push(redirectPath.value)
+    successAmount.value = submittedAmount
+    successLabel.value = submittedLabel
+    if (successAnimRef.value) {
+      successAnimRef.value.show()
+    } else {
+      success(submittedLabel)
+      if (redirectPath.value) {
+        router.push(redirectPath.value)
+      }
     }
   } catch (err) {
     danger(`儲存失敗：${(err as Error).message}`)
@@ -538,6 +564,22 @@ const handleSubmit = async () => {
   border-color: var(--border-focus);
   box-shadow: 0 0 20px rgba(147, 51, 234, 0.3), inset 0 1px 3px rgba(147, 51, 234, 0.1);
   transform: translateY(-2px);
+}
+
+.amount-wrapper:focus-within::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--primary-light) 50%, transparent 100%);
+  background-size: 200% 100%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: cursedEnergyFlow 2s linear infinite;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .amount-input {

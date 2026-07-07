@@ -130,6 +130,23 @@ const activeIndex = computed(() => {
 .nav-item.active .nav-label {
   color: var(--primary-light);
   text-shadow: 0 0 6px rgba(147, 51, 234, 0.5);
+  position: relative;
+}
+
+.nav-item.active .nav-label::after {
+  content: '封';
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-8deg);
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: var(--talisman-red);
+  border: 1px solid var(--talisman-red);
+  padding: 0 2px;
+  opacity: 0.6;
+  pointer-events: none;
+  animation: talismanSway 4s ease-in-out infinite;
 }
 
 .nav-item.active .icon-box {

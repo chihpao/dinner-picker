@@ -184,6 +184,13 @@ const { toasts, removeToast } = useToast()
 
 .toast-enter-active {
   transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: toastBlackFlash 0.4s ease-out;
+}
+
+@keyframes toastBlackFlash {
+  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.8), 0 10px 30px rgba(0, 0, 0, 0.6); }
+  30% { box-shadow: 0 0 20px 4px rgba(168, 85, 247, 0.6), 0 10px 30px rgba(0, 0, 0, 0.6); }
+  100% { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); }
 }
 .toast-leave-active {
   transition: all 0.2s ease-in;

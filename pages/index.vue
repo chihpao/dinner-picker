@@ -36,6 +36,7 @@
             />
           </div>
         </section>
+        <MiniBudget />
       </div>
     </main>
   </div>
@@ -43,8 +44,6 @@
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import IconOverview from '~/components/icons/IconOverview.vue'
-import IconBank from '~/components/icons/IconBank.vue'
 
 useHead({
   title: '今晚吃哪家？',

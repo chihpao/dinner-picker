@@ -433,6 +433,22 @@ const saveEdit = async (id: string) => {
   box-shadow: var(--shadow-glow);
 }
 
+.account-card:hover::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  clip-path: inherit;
+  padding: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--primary-light) 50%, transparent 100%);
+  background-size: 200% 100%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: cursedEnergyFlow 2.5s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
 .account-card.ghost {
   background: transparent;
   border-style: dashed;

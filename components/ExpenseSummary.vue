@@ -322,6 +322,23 @@ const averageLabel = computed(() => {
   border-color: var(--primary-light);
   background: rgba(168, 85, 247, 0.15);
   box-shadow: var(--shadow-glow);
+  position: relative;
+}
+
+.summary-card.highlight::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  clip-path: inherit;
+  padding: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--primary-light) 50%, transparent 100%);
+  background-size: 200% 100%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: cursedEnergyFlow 3s linear infinite;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .summary-label {

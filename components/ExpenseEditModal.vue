@@ -206,6 +206,21 @@ const setYesterday = () => {
   text-align: center;
   margin-bottom: 16px;
   margin-top: 0;
+  font-family: var(--font-pixel);
+  text-shadow: var(--text-glow);
+  letter-spacing: 0.05em;
+}
+.modal-header h3::before {
+  content: '術';
+  display: inline-block;
+  font-size: 10px;
+  color: var(--talisman-red);
+  border: 1px solid var(--talisman-red);
+  padding: 0 3px;
+  margin-right: 6px;
+  opacity: 0.5;
+  transform: rotate(-8deg);
+  vertical-align: middle;
 }
 .edit-form-layout {
   display: flex;

@@ -225,8 +225,38 @@
               <p style="font-size: 13px; color: var(--ink-light); margin-bottom: 16px;">
                 系統會自動結算範圍內「未結算」的孜保平分與孜代墊，並轉為一般紀錄。
               </p>
-              
-              <div class="edit-group date-group" style="margin-bottom: 16px;">
+
+              <div
+                v-if="unsettledSettlementEntries.length > 0 && !isExorcising"
+                class="cursed-spirit-silhouette"
+                :class="{ 'size-special': settleTotalReceivable >= 1000 }"
+              >
+                <svg viewBox="0 0 120 100" fill="none" class="spirit-svg">
+                  <path d="M60,8 Q42,12 36,28 Q28,42 32,58 Q26,68 30,80 Q38,92 52,90 L68,90 Q82,92 90,80 Q94,68 88,58 Q92,42 84,28 Q78,12 60,8 Z" fill="rgba(147,51,234,0.15)" stroke="var(--primary-light)" stroke-width="1.5" opacity="0.7"/>
+                  <circle cx="48" cy="38" r="4" fill="var(--blood-red)" opacity="0.8" class="spirit-eye"/>
+                  <circle cx="72" cy="38" r="4" fill="var(--blood-red)" opacity="0.8" class="spirit-eye"/>
+                  <path d="M48,54 Q60,62 72,54" stroke="var(--primary-light)" stroke-width="1.5" fill="none" opacity="0.5"/>
+                  <path d="M40,72 L44,76 M48,74 L52,78 M56,72 L60,76 M64,72 L68,76 M72,74 L76,78 M80,72 L84,76" stroke="var(--primary-light)" stroke-width="0.8" opacity="0.4"/>
+                </svg>
+                <div class="spirit-label">未祓除呪靈</div>
+              </div>
+
+              <div v-if="isExorcising" class="exorcism-stage">
+                <div class="black-flash-burst"></div>
+                <svg viewBox="0 0 120 100" fill="none" class="spirit-shattering">
+                  <polygon points="60,8 42,12 36,28 32,20" fill="rgba(147,51,234,0.3)" stroke="var(--primary-light)" stroke-width="1"/>
+                  <polygon points="60,8 78,12 84,28 88,20" fill="rgba(147,51,234,0.2)" stroke="var(--primary-light)" stroke-width="1"/>
+                  <polygon points="36,28 28,42 32,58 24,48" fill="rgba(147,51,234,0.25)" stroke="var(--primary)" stroke-width="1"/>
+                  <polygon points="84,28 92,42 88,58 96,48" fill="rgba(147,51,234,0.2)" stroke="var(--primary)" stroke-width="1"/>
+                  <polygon points="32,58 30,80 38,70 40,62" fill="rgba(239,68,68,0.3)" stroke="var(--blood-red)" stroke-width="1"/>
+                  <polygon points="88,58 90,80 82,70 80,62" fill="rgba(239,68,68,0.25)" stroke="var(--blood-red)" stroke-width="1"/>
+                  <polygon points="38,70 52,90 48,78" fill="rgba(147,51,234,0.2)" stroke="var(--primary-light)" stroke-width="1"/>
+                  <polygon points="82,70 68,90 72,78" fill="rgba(147,51,234,0.2)" stroke="var(--primary-light)" stroke-width="1"/>
+                </svg>
+                <div class="exorcism-text">祓除</div>
+              </div>
+
+              <div class="edit-group date-group" style="margin: 16px 0;">
                 <div style="display: flex; gap: 8px; align-items: center;">
                   <input type="date" v-model="settleStartDate" class="input" style="flex: 1; height: 36px; padding: 0 8px;">
                   <span style="color: var(--ink-light);">~</span>
@@ -250,7 +280,7 @@
 
               <div class="modal-actions">
                 <button class="btn primary" @click="confirmZibaoSettlement" type="button" :disabled="unsettledSettlementEntries.length === 0 || isSettling">
-                  {{ isSettling ? '結算中...' : '確認結算' }}
+                  {{ isSettling ? '結算中...' : '確認祓除' }}
                 </button>
                 <button class="btn" @click="closeSettleModal" type="button" :disabled="isSettling">取消</button>
               </div>
@@ -470,6 +500,7 @@ const zibaoSettleModalOpen = ref(false)
 const settleStartDate = ref('')
 const settleEndDate = ref('')
 const isSettling = ref(false)
+const isExorcising = ref(false)
 
 const openSettleModal = () => {
   const today = new Date()
@@ -517,6 +548,10 @@ const confirmZibaoSettlement = async () => {
   const targets = [...unsettledSettlementEntries.value]
   if (targets.length === 0) return
   isSettling.value = true
+  isExorcising.value = true
+  vibrate([30, 50, 30])
+  await new Promise(resolve => setTimeout(resolve, 700))
+  isExorcising.value = false
   try {
     for (const entry of targets) {
       const isZi = entry.sub_type === 'zi'
@@ -531,7 +566,7 @@ const confirmZibaoSettlement = async () => {
     }
     zibaoSettleModalOpen.value = false
     vibrate([20, 10, 20])
-    success(`成功結算 ${targets.length} 筆孜保紀錄`)
+    success(`成功祓除 ${targets.length} 筆孜保咒靈`)
   } catch (err) {
     danger(`結算發生錯誤：${(err as Error).message}`)
   } finally {
@@ -584,10 +619,21 @@ defineExpose({ openBulkDelete, openSettleModal })
   border: 1px solid transparent;
   letter-spacing: 0.05em;
   display: inline-block;
+  position: relative;
+  overflow: hidden;
 }
 .type-general {
   color: var(--ink-light);
   background: rgba(255, 255, 255, 0.05);
+}
+.type-general::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(168, 85, 247, 0.12) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: cursedEnergyFlow 4s linear infinite;
+  pointer-events: none;
 }
 .type-zibao {
   color: var(--primary-light);
@@ -595,15 +641,61 @@ defineExpose({ openBulkDelete, openSettleModal })
   border: 1px solid rgba(168, 85, 247, 0.3);
   text-shadow: 0 0 8px rgba(168, 85, 247, 0.4);
 }
+.type-zibao::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%23C084FC' stroke-width='0.8' opacity='0.5'/%3E%3Ccircle cx='8' cy='8' r='3.5' fill='none' stroke='%23C084FC' stroke-width='0.6' opacity='0.7'/%3E%3Ccircle cx='8' cy='8' r='1.5' fill='%23C084FC' opacity='0.6'/%3E%3Ccircle cx='28' cy='8' r='5' fill='none' stroke='%23C084FC' stroke-width='0.7' opacity='0.4'/%3E%3Ccircle cx='28' cy='8' r='2.5' fill='none' stroke='%23C084FC' stroke-width='0.5' opacity='0.6'/%3E%3C/svg%3E");
+  background-size: 40px 16px;
+  background-repeat: repeat-x;
+  animation: zibaoRipple 3s linear infinite;
+  pointer-events: none;
+  opacity: 0.6;
+}
 .type-zi {
   color: var(--danger);
   background: rgba(225, 29, 72, 0.12);
   border: 1px solid rgba(225, 29, 72, 0.25);
 }
+.type-zi::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath d='M2,4 Q6,2 10,5 T18,4 T26,5 T34,4 T38,5' fill='none' stroke='%23EF4444' stroke-width='0.7' opacity='0.5'/%3E%3Ccircle cx='5' cy='11' r='1.2' fill='%23EF4444' opacity='0.6'/%3E%3Ccircle cx='15' cy='12' r='0.9' fill='%23EF4444' opacity='0.5'/%3E%3Ccircle cx='25' cy='11' r='1.1' fill='%23EF4444' opacity='0.55'/%3E%3Ccircle cx='35' cy='12' r='0.8' fill='%23EF4444' opacity='0.45'/%3E%3C/svg%3E");
+  background-size: 40px 16px;
+  background-repeat: repeat-x;
+  animation: bloodDrip 2.5s ease-in-out infinite;
+  pointer-events: none;
+  opacity: 0.7;
+}
 .type-transfer {
   color: var(--cursed-cyan);
   background: rgba(59, 130, 246, 0.15);
   border: 1px solid rgba(59, 130, 246, 0.3);
+}
+.type-transfer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath d='M4,8 Q12,2 20,8 T36,8' fill='none' stroke='%2322D3EE' stroke-width='0.8' opacity='0.5'/%3E%3Cpath d='M4,8 Q12,14 20,8 T36,8' fill='none' stroke='%2322D3EE' stroke-width='0.6' opacity='0.35'/%3E%3C/svg%3E");
+  background-size: 40px 16px;
+  background-repeat: repeat-x;
+  animation: cursedSpeech 3s linear infinite;
+  pointer-events: none;
+  opacity: 0.6;
+}
+@keyframes zibaoRipple {
+  0% { background-position: 0 0; }
+  100% { background-position: 40px 0; }
+}
+@keyframes bloodDrip {
+  0%, 100% { background-position: 0 0; transform: translateY(0); }
+  50% { background-position: 4px 0; transform: translateY(0.5px); }
+}
+@keyframes cursedSpeech {
+  0% { background-position: 0 0; opacity: 0.4; }
+  50% { opacity: 0.7; }
+  100% { background-position: 40px 0; opacity: 0.4; }
 }
 
 .list-cursed-enter-active,
@@ -1340,5 +1432,106 @@ defineExpose({ openBulkDelete, openSettleModal })
 
 .selection-bar.glass .selection-btn.cancel {
   color: var(--ink-light);
+}
+
+.cursed-spirit-silhouette {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  animation: fadeIn 0.4s ease both;
+}
+
+.cursed-spirit-silhouette.size-special .spirit-svg {
+  filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.5));
+}
+
+.spirit-svg {
+  width: 100px;
+  height: 80px;
+  filter: drop-shadow(0 0 8px rgba(147, 51, 234, 0.5));
+  animation: spiritFloat 3s ease-in-out infinite;
+}
+
+.spirit-eye {
+  animation: spiritEyeBlink 4s infinite;
+}
+
+@keyframes spiritFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes spiritEyeBlink {
+  0%, 90%, 100% { opacity: 0.8; }
+  93% { opacity: 0.1; }
+  96% { opacity: 0.8; }
+}
+
+.spirit-label {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--primary-light);
+  letter-spacing: 0.1em;
+  text-shadow: var(--text-glow);
+  opacity: 0.7;
+}
+
+.exorcism-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100px;
+  position: relative;
+  margin-bottom: 8px;
+}
+
+.black-flash-burst {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(147,51,234,0.6) 30%, transparent 70%);
+  animation: blackFlashBurst 0.6s cubic-bezier(0, 1, 0, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes blackFlashBurst {
+  0% { transform: scale(0); opacity: 1; }
+  40% { transform: scale(1.5); opacity: 0.8; }
+  100% { transform: scale(3); opacity: 0; }
+}
+
+.spirit-shattering {
+  width: 100px;
+  height: 80px;
+  animation: spiritShatter 0.6s cubic-bezier(0, 1, 0, 1) forwards;
+  filter: drop-shadow(0 0 10px rgba(147, 51, 234, 0.8));
+}
+
+@keyframes spiritShatter {
+  0% { transform: scale(1) rotate(0); opacity: 1; }
+  50% { transform: scale(1.3) rotate(10deg); opacity: 0.7; filter: drop-shadow(0 0 20px rgba(239, 68, 68, 0.8)) brightness(1.5); }
+  100% { transform: scale(2.5) rotate(25deg); opacity: 0; filter: blur(8px); }
+}
+
+.exorcism-text {
+  font-family: var(--font-pixel);
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--ink);
+  text-shadow: 0 0 16px rgba(147, 51, 234, 0.9), 0 0 32px rgba(239, 68, 68, 0.6);
+  letter-spacing: 0.15em;
+  animation: exorcismTextImpact 0.5s cubic-bezier(0, 1, 0, 1) both;
+  position: absolute;
+  z-index: 2;
+}
+
+@keyframes exorcismTextImpact {
+  0% { transform: scale(2) skewX(-15deg); opacity: 0; }
+  30% { transform: scale(1.2) skewX(5deg); opacity: 1; }
+  100% { transform: scale(1) skewX(0); opacity: 1; }
 }
 </style>

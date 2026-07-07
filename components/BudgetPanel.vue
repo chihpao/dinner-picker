@@ -443,6 +443,12 @@ const formatShortDate = (dateStr: string) => {
 
 .meter-bar-fill.danger {
   background: linear-gradient(90deg, #ef4444, #f87171);
+  animation: bloodPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes bloodPulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(239, 68, 68, 0.5); }
+  50% { box-shadow: 0 0 16px rgba(239, 68, 68, 0.8), 0 0 24px rgba(239, 68, 68, 0.4); }
 }
 
 .meter-footer {

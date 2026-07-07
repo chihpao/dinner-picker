@@ -30,7 +30,14 @@
         </NuxtLink>
       </div>
     </nav>
-    <div class="sidebar-character-slot" v-if="!isCollapsed" :style="currentCharacter ? { backgroundImage: `url(${currentCharacter})` } : {}"></div>
+    <div
+      class="sidebar-character-slot"
+      v-if="!isCollapsed"
+      :class="{ 'night-mode': isNight }"
+      :style="currentCharacter ? { backgroundImage: `url(${currentCharacter})` } : {}"
+    >
+      <div class="character-veil"></div>
+    </div>
   </aside>
 </template>
 
@@ -39,18 +46,39 @@ import IconHome from '~/components/icons/IconHome.vue'
 import IconEdit from '~/components/icons/IconEdit.vue'
 import IconOverview from '~/components/icons/IconOverview.vue'
 import IconBank from '~/components/icons/IconBank.vue'
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 
 const { isCollapsed, toggleCollapse } = useSidebar()
 
 const config = useRuntimeConfig()
 const base = config.app.baseURL === '/' ? '' : config.app.baseURL.replace(/\/$/, '')
 
-const characters = [`${base}/01Yuta.webp`, `${base}/02Yuta.webp`]
-const currentCharacter = ref('')
+const route = useRoute()
+
+const routeCharacterMap: Record<string, string> = {
+  '/': `${base}/01Yuta.webp`,
+  '/total/entry': `${base}/02Yuta.webp`,
+  '/total': `${base}/01Yuta.webp`,
+  '/total/accounts': `${base}/02Yuta.webp`,
+}
+
+const currentCharacter = computed(() => routeCharacterMap[route.path] || `${base}/01Yuta.webp`)
+
+const isNight = ref(false)
+let nightTimer: ReturnType<typeof setInterval> | null = null
+
+const updateNightMode = () => {
+  const h = new Date().getHours()
+  isNight.value = h >= 18 || h < 6
+}
 
 onMounted(() => {
-  currentCharacter.value = characters[Math.floor(Math.random() * characters.length)]
+  updateNightMode()
+  nightTimer = setInterval(updateNightMode, 60000)
+})
+onUnmounted(() => {
+  if (nightTimer) clearInterval(nightTimer)
 })
 </script>
 
@@ -152,6 +180,19 @@ onMounted(() => {
   border-color: rgba(168, 85, 247, 0.3);
   border-left: 3px solid var(--primary);
   box-shadow: 0 0 12px rgba(168, 85, 247, 0.2);
+  position: relative;
+}
+
+.nav-item.active::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, transparent 0%, var(--primary-light) 50%, transparent 100%);
+  background-size: 100% 200%;
+  animation: cursedEnergyFlow 2.5s linear infinite;
 }
 
 .nav-item:active {
@@ -186,5 +227,26 @@ onMounted(() => {
   -webkit-mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
   opacity: 0.8;
   pointer-events: none;
+  position: relative;
+  transition: filter 1s ease;
+}
+
+.sidebar-character-slot.night-mode {
+  filter: hue-rotate(-40deg) saturate(1.3) brightness(0.85) contrast(1.1);
+  opacity: 0.7;
+}
+
+.character-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1s ease;
+  background: radial-gradient(ellipse at bottom, rgba(185, 28, 28, 0.25) 0%, transparent 70%);
+  mix-blend-mode: overlay;
+}
+
+.sidebar-character-slot.night-mode .character-veil {
+  opacity: 1;
 }
 </style>

@@ -1137,11 +1137,11 @@ defineExpose({ openBulkDelete, openSettleModal })
   .expense-list-header, 
   .entry-card {
     display: grid;
-    grid-template-columns: 44px 100px 90px 80px 80px 100px minmax(120px, 1fr) 52px;
+    grid-template-columns: 38px minmax(64px, 0.9fr) minmax(68px, 0.9fr) minmax(48px, 0.6fr) minmax(48px, 0.6fr) minmax(60px, 0.9fr) minmax(96px, 1.8fr) 44px;
     align-items: center;
-    padding: 0 16px;
-    gap: 8px;
-    min-width: 760px;
+    padding: 0 12px;
+    gap: 6px;
+    min-width: 540px;
   }
 
   .cell {

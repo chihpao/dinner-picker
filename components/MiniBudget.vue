@@ -3,6 +3,8 @@
     v-if="hasBudget && firstRule && progress" 
     class="mini-budget" 
     @click="goToBudget"
+    @keydown.enter="goToBudget"
+    @keydown.space.prevent="goToBudget"
     role="button"
     tabindex="0"
     aria-label="前往預算設定"

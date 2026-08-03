@@ -1,8 +1,8 @@
 <template>
   <div class="accounts-page">
-    <AppHeader title="帳戶管理" :subtitle="`共 ${accounts.length} 個帳戶`" :is-expenses="true">
+    <AppHeader title="帳戶管理" :subtitle="`共 ${accounts.length} 個帳戶`" :is-expenses="true" :hide-auth="!user">
       <template #actions>
-        <NuxtLink to="/total/add-account" class="btn btn-sm header-icon-btn" title="新增帳戶" aria-label="新增帳戶">
+        <NuxtLink v-if="user" to="/total/add-account" class="btn btn-sm header-icon-btn" title="新增帳戶" aria-label="新增帳戶">
           <IconCirclePlus class="w-4 h-4" />
         </NuxtLink>
       </template>

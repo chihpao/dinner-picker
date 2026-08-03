@@ -14,6 +14,10 @@
     </div>
 
     <form v-else @submit.prevent="handleSubmit" class="expense-form">
+      <div v-if="draftRestored" class="draft-notice" role="status">
+        <span>已恢復未完成的記帳內容</span>
+        <button type="button" @click="clearDraft">清除草稿</button>
+      </div>
       <div class="type-toggle-wrapper">
         <div class="type-toggle">
           <div class="toggle-slider" :class="form.type"></div>
@@ -45,6 +49,7 @@
         <div class="amount-wrapper">
           <span class="prefix">NT$</span>
           <input
+            ref="amountInputRef"
             class="amount-input"
             type="number"
             v-model.number="form.amount"
@@ -73,6 +78,7 @@
         >
           <span class="subtype-pill-indicator"></span>
           <span class="subtype-pill-label">{{ option.label }}</span>
+          <small>{{ option.hint }}</small>
         </button>
       </div>
 
@@ -115,6 +121,10 @@
       </div>
 
       <template v-if="form.type === 'transfer'">
+        <div v-if="accounts.length < 2" class="transfer-notice" role="status">
+          <span>轉帳需要至少兩個帳戶。</span>
+          <NuxtLink to="/total/add-account">新增帳戶</NuxtLink>
+        </div>
         <div class="transfer-flow">
           <label class="form-field transfer-step">
             <span class="step-label">從哪個帳戶</span>
@@ -146,9 +156,18 @@
         <button
           :class="['btn-submit', submitBtnClass]"
           type="submit"
-          :disabled="submitting"
+          :disabled="submitting || transferUnavailable"
+          @click="submitIntent = 'return'"
         >
-          {{ submitting ? '儲存中...' : `確認${submitBtnText}` }}
+          {{ submitting ? '儲存中...' : `儲存${submitBtnText}` }}
+        </button>
+        <button
+          class="btn-submit secondary"
+          type="submit"
+          :disabled="submitting || transferUnavailable"
+          @click="submitIntent = 'continue'"
+        >
+          儲存後再記一筆
         </button>
       </div>
     </form>
@@ -157,7 +176,7 @@
       ref="successAnimRef"
       :amount="successAmount"
       :label="successLabel"
-      :duration="700"
+      :duration="400"
       @complete="onSuccessComplete"
     />
   </section>
@@ -192,18 +211,23 @@ const { accounts } = storeToRefs(accountsStore)
 
 const expensesStore = useExpensesStore()
 const { summaries } = storeToRefs(expensesStore)
-const { addEntry } = expensesStore
+const { addEntries } = expensesStore
 
 const { success, danger } = useToast()
 
 const successAnimRef = ref<InstanceType<typeof AppSuccessAnimation> | null>(null)
+const amountInputRef = ref<HTMLInputElement | null>(null)
 const successAmount = ref(0)
 const successLabel = ref('')
+const submitIntent = ref<'return' | 'continue'>('return')
+const draftRestored = ref(false)
 
 const onSuccessComplete = () => {
   success(successLabel.value)
-  if (redirectPath.value) {
+  if (submitIntent.value === 'return' && redirectPath.value) {
     router.push(redirectPath.value)
+  } else {
+    nextTick(() => amountInputRef.value?.focus())
   }
 }
 
@@ -222,10 +246,10 @@ const dateChips = [
   { days: 1, label: '昨天' },
   { days: 2, label: '前天' },
 ]
-const subTypeOptions: { value: Exclude<ExpenseSubType, 'transfer'>, label: string }[] = [
-  { value: 'general', label: '一般' },
-  { value: 'zibao', label: '孜保平分' },
-  { value: 'zi', label: '孜' },
+const subTypeOptions: { value: Exclude<ExpenseSubType, 'transfer'>, label: string, hint: string }[] = [
+  { value: 'general', label: '一般', hint: '自己負擔' },
+  { value: 'zibao', label: '孜保平分', hint: '兩人各半' },
+  { value: 'zi', label: '保代墊', hint: '全額應收' },
 ]
 
 const form = reactive({
@@ -240,6 +264,10 @@ const form = reactive({
   category: '',
 })
 
+const draftKey = computed(() => user.value ? `dinnerPicker.expenseDraft.${user.value.id}` : '')
+const accountPreferenceKey = computed(() => user.value ? `dinnerPicker.lastAccount.${user.value.id}` : '')
+const transferUnavailable = computed(() => form.type === 'transfer' && accounts.value.length < 2)
+
 const typeConfig = {
   expense: { text: '支出', class: 'danger' },
   income: { text: '收入', class: 'success' },
@@ -251,10 +279,55 @@ const submitBtnClass = computed(() => typeConfig[form.type].class)
 
 watch(accounts, (list) => {
   if (!list.length) return
-  if (!form.account_id) form.account_id = list[0]?.id ?? ''
+  const preferredAccount = import.meta.client && accountPreferenceKey.value
+    ? localStorage.getItem(accountPreferenceKey.value)
+    : ''
+  if (!form.account_id) form.account_id = list.find(account => account.id === preferredAccount)?.id ?? list[0]?.id ?? ''
   if (!form.from_account_id) form.from_account_id = list[0]?.id ?? ''
   if (!form.to_account_id && list.length > 1) form.to_account_id = list[1]?.id ?? ''
 }, { immediate: true })
+
+watch(() => form.account_id, (accountId) => {
+  if (!import.meta.client || !accountPreferenceKey.value || !accountId) return
+  localStorage.setItem(accountPreferenceKey.value, accountId)
+})
+
+watch(form, (value) => {
+  if (!import.meta.client || !draftKey.value) return
+  localStorage.setItem(draftKey.value, JSON.stringify(value))
+}, { deep: true })
+
+watch(user, () => {
+  if (!import.meta.client || !draftKey.value) return
+  try {
+    const saved = JSON.parse(localStorage.getItem(draftKey.value) || 'null')
+    if (!saved || typeof saved !== 'object') return
+    if (saved.type === 'expense' || saved.type === 'income' || saved.type === 'transfer') form.type = saved.type
+    if (typeof saved.amount === 'number' && saved.amount > 0) form.amount = saved.amount
+    if (typeof saved.note === 'string') form.note = saved.note
+    if (typeof saved.date === 'string') form.date = saved.date
+    if (typeof saved.account_id === 'string') form.account_id = saved.account_id
+    if (typeof saved.from_account_id === 'string') form.from_account_id = saved.from_account_id
+    if (typeof saved.to_account_id === 'string') form.to_account_id = saved.to_account_id
+    if (saved.sub_type === 'general' || saved.sub_type === 'zibao' || saved.sub_type === 'zi') form.sub_type = saved.sub_type
+    if (typeof saved.category === 'string') form.category = saved.category
+    draftRestored.value = true
+  } catch {
+    localStorage.removeItem(draftKey.value)
+  }
+}, { immediate: true })
+
+watch(user, async (currentUser) => {
+  if (!currentUser || !import.meta.client || !window.matchMedia('(min-width: 721px)').matches) return
+  await nextTick()
+  amountInputRef.value?.focus()
+}, { immediate: true })
+
+const clearDraft = () => {
+  if (import.meta.client && draftKey.value) localStorage.removeItem(draftKey.value)
+  draftRestored.value = false
+  resetForm()
+}
 
 const setDaysAgo = (days: number) => {
   const target = new Date()
@@ -301,6 +374,7 @@ const handleSubmit = async () => {
   try {
     const timestamp = Date.now()
     const userId = user.value.id
+    let result
 
     if (form.type === 'transfer') {
       if (!form.from_account_id || !form.to_account_id) {
@@ -315,32 +389,36 @@ const handleSubmit = async () => {
       const fromName = accounts.value.find(a => a.id === form.from_account_id)?.name || '未知帳戶'
       const toName = accounts.value.find(a => a.id === form.to_account_id)?.name || '未知帳戶'
       const amount = Math.round(Math.abs(form.amount))
+      const transferGroupId = generateUUID()
 
-      await addEntry({
-        id: generateUUID(),
-        date: form.date,
-        amount,
-        note: `[轉帳] 轉至 ${toName}${form.note ? ` (${form.note})` : ''}`,
-        createdAt: timestamp,
-        user_id: userId,
-        account_id: form.from_account_id,
-        sub_type: 'transfer',
-      })
-
-      await addEntry({
-        id: generateUUID(),
-        date: form.date,
-        amount: -amount,
-        note: `[轉帳] 來自 ${fromName}${form.note ? ` (${form.note})` : ''}`,
-        createdAt: timestamp + 1,
-        user_id: userId,
-        account_id: form.to_account_id,
-        sub_type: 'transfer',
-      })
+      result = await addEntries([
+        {
+          id: generateUUID(),
+          date: form.date,
+          amount,
+          note: `[轉帳] 轉至 ${toName}${form.note ? ` (${form.note})` : ''}`,
+          createdAt: timestamp,
+          user_id: userId,
+          account_id: form.from_account_id,
+          sub_type: 'transfer',
+          transfer_group_id: transferGroupId,
+        },
+        {
+          id: generateUUID(),
+          date: form.date,
+          amount: -amount,
+          note: `[轉帳] 來自 ${fromName}${form.note ? ` (${form.note})` : ''}`,
+          createdAt: timestamp + 1,
+          user_id: userId,
+          account_id: form.to_account_id,
+          sub_type: 'transfer',
+          transfer_group_id: transferGroupId,
+        },
+      ])
     } else {
       const isIncome = form.type === 'income'
       const finalAmount = isIncome ? -Math.abs(form.amount) : Math.abs(form.amount)
-      await addEntry({
+      result = await addEntries([{
         id: generateUUID(),
         date: form.date,
         amount: Math.round(finalAmount),
@@ -350,12 +428,21 @@ const handleSubmit = async () => {
         account_id: form.account_id || null,
         sub_type: form.sub_type,
         category: form.type === 'expense' ? (form.category || null) : null,
-      })
+      }])
+    }
+
+    if (!result?.ok) {
+      danger(`儲存失敗：${result?.error || '請稍後再試'}`)
+      return
     }
 
     vibrate([10, 50, 20])
-    const submittedLabel = `成功儲存${submitBtnText.value}`
+    const submittedLabel = result.syncStatus === 'pending'
+      ? '已儲存在本機，等待同步'
+      : `成功儲存${submitBtnText.value}`
     const submittedAmount = Math.round(Math.abs(form.amount || 0))
+    if (import.meta.client && draftKey.value) localStorage.removeItem(draftKey.value)
+    draftRestored.value = false
     resetForm()
     successAmount.value = submittedAmount
     successLabel.value = submittedLabel
@@ -363,8 +450,10 @@ const handleSubmit = async () => {
       successAnimRef.value.show()
     } else {
       success(submittedLabel)
-      if (redirectPath.value) {
+      if (submitIntent.value === 'return' && redirectPath.value) {
         router.push(redirectPath.value)
+      } else {
+        nextTick(() => amountInputRef.value?.focus())
       }
     }
   } catch (err) {
@@ -410,7 +499,7 @@ const handleSubmit = async () => {
   padding: 16px 14px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--mappa-card-grad);
+  background: var(--surface-strong);
   box-shadow: var(--shadow-md);
 }
 
@@ -436,6 +525,30 @@ const handleSubmit = async () => {
   gap: 12px;
 }
 
+.draft-notice,
+.transfer-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  background: rgba(34, 211, 238, 0.08);
+  color: var(--ink-light);
+  font-size: 12px;
+}
+
+.draft-notice button,
+.transfer-notice a {
+  border: 0;
+  background: transparent;
+  color: var(--cursed-cyan);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .subtype-toggle-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -444,9 +557,10 @@ const handleSubmit = async () => {
 
 .subtype-pill {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 3px;
   min-height: 40px;
   padding: 6px 10px;
   border: 1px solid var(--border);
@@ -461,16 +575,24 @@ const handleSubmit = async () => {
   letter-spacing: 0.04em;
 }
 
+.subtype-pill small {
+  color: var(--ink-light);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
 .subtype-pill:hover {
   border-color: rgba(147, 51, 234, 0.3);
   background: rgba(255, 255, 255, 0.1);
 }
 
 .subtype-pill.active {
-  border-color: rgba(225, 29, 72, 0.5);
+  border-color: var(--primary-light);
   background: rgba(88, 28, 135, 0.2);
-  color: var(--danger);
-  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.2);
+  color: var(--primary-light);
+  box-shadow: 0 2px 8px rgba(147, 51, 234, 0.25);
 }
 
 .subtype-pill-indicator {
@@ -484,8 +606,8 @@ const handleSubmit = async () => {
 }
 
 .subtype-pill.active .subtype-pill-indicator {
-  background: var(--danger);
-  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.2);
+  background: var(--primary-light);
+  box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.2);
 }
 
 .type-toggle-wrapper {
@@ -746,6 +868,12 @@ const handleSubmit = async () => {
   font-size: 14px;
 }
 
+.form-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .btn-submit {
   width: 100%;
   height: 50px;
@@ -776,12 +904,19 @@ const handleSubmit = async () => {
   box-shadow: var(--shadow-glow);
 }
 
+.btn-submit.secondary {
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  color: var(--ink);
+  box-shadow: none;
+}
+
 .auth-gate {
   text-align: center;
   padding: 32px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg-paper);
+  background: var(--surface-strong);
 }
 
 .btn-google {
@@ -871,6 +1006,10 @@ const handleSubmit = async () => {
   }
 
   .inline-selects {
+    flex-direction: column;
+  }
+
+  .form-actions {
     grid-template-columns: 1fr;
   }
 }

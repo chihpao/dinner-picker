@@ -25,7 +25,26 @@
       <div v-if="isLoading" class="grid">
         <RestaurantCard v-for="i in 6" :key="i" loading />
       </div>
+      <AppEmptyState v-else-if="errorMessage" title="餐廳資料載入失敗" :message="errorMessage">
+        <button class="btn primary" type="button" @click="fetchRestaurants">重新載入</button>
+      </AppEmptyState>
+      <AppEmptyState v-else-if="!processedItems.length" title="目前沒有店家" message="請稍後再試或更新餐廳清單。" />
       <div v-else class="home-content">
+        <section class="decision-panel">
+          <button class="btn primary pick-button" type="button" @click="pickRecommendation">幫我選一家</button>
+        </section>
+
+        <section v-if="recommendation" class="recommendation" aria-live="polite">
+          <div>
+            <span class="recommendation-label">今晚推薦</span>
+            <h2>{{ recommendation.name }}</h2>
+          </div>
+          <div class="recommendation-actions">
+            <button class="btn" type="button" @click="pickRecommendation">換一家</button>
+            <NuxtLink :to="recommendation.orderUrl" target="_blank" rel="noopener" class="btn primary">前往訂購</NuxtLink>
+          </div>
+        </section>
+
         <section class="list-section">
           <div class="grid">
             <RestaurantCard
@@ -53,7 +72,8 @@ useHead({
 })
 
 const store = useRestaurantsStore()
-const { processedItems, isLoading, activeTab } = storeToRefs(store)
+const { processedItems, isLoading, activeTab, errorMessage, recommendation } = storeToRefs(store)
+const { fetchRestaurants, pickRecommendation } = store
 </script>
 
 <style scoped>
@@ -98,6 +118,47 @@ const { processedItems, isLoading, activeTab } = storeToRefs(store)
   animation: fadeIn 0.4s var(--ease-snappy);
 }
 
+.decision-panel {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+}
+
+.pick-button {
+  min-height: 42px;
+}
+
+.recommendation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--primary-light);
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.28), var(--surface-strong));
+  box-shadow: var(--shadow-glow);
+}
+
+.recommendation-label {
+  color: var(--primary-light);
+  font-family: var(--font-pixel);
+  font-size: 11px;
+}
+
+.recommendation h2 {
+  margin: 3px 0;
+  font-size: 22px;
+}
+
+.recommendation-actions {
+  display: flex;
+  gap: 8px;
+}
+
 /* ── List Section ──────────────────── */
 .section-header {
   display: flex;
@@ -137,6 +198,23 @@ const { processedItems, isLoading, activeTab } = storeToRefs(store)
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 20px;
+  }
+}
+
+@media (max-width: 600px) {
+  .decision-panel,
+  .recommendation {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pick-button {
+    width: 100%;
+  }
+
+  .recommendation-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

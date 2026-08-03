@@ -28,7 +28,17 @@ npm install
 
 # 啟動開發伺服器
 npm run dev
+
+# 執行核心邏輯測試
+npm test
+
+# 執行型別檢查
+npm run typecheck
 ```
+
+## Supabase 資料庫更新
+
+部署此前端版本前，請先套用 `supabase/migrations/202608030001_expense_transaction_metadata.sql`。此 migration 會加入轉帳群組與結算中繼資料，並讓刪除帳戶後的舊記帳紀錄保留為未指定帳戶。
 
 ## 部署
 

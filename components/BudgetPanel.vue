@@ -20,7 +20,7 @@
         <div v-for="rule in budgetRules" :key="rule.id" class="rule-edit-card">
           <div class="rule-edit-header">
             <span class="rule-category-badge">{{ getCategoryLabel(rule.category) }}</span>
-            <button class="icon-btn danger" @click="deleteBudgetRule(rule.id)" type="button" title="刪除規則">
+            <button class="icon-btn danger" @click="removeRule(rule.id)" type="button" aria-label="刪除預算規則">
               <IconTrash class="w-4 h-4" />
             </button>
           </div>
@@ -83,6 +83,7 @@
             <AppNumberTicker :value="getRuleProgress(rule).spent" custom-class="meter-spent" />
             <span class="meter-sep">/</span>
             <span class="meter-total">{{ formatCurrency(rule.amount) }}</span>
+            <span v-if="getRuleProgress(rule).rawPercent > 100" class="overspend-percent">{{ getRuleProgress(rule).rawPercent }}%</span>
           </span>
         </div>
         <div class="meter-bar-track">
@@ -138,6 +139,7 @@ import IconList from '~/components/icons/IconList.vue'
 import IconEmptyChart from '~/components/icons/IconEmptyChart.vue'
 import { EXPENSE_CATEGORIES } from '~/stores/expenses'
 import { useExpenseFilters } from '~/composables/useExpenseFilters'
+import { useToast } from '~/composables/useToast'
 
 withDefaults(defineProps<{ isOpen?: boolean }>(), { isOpen: true })
 
@@ -146,6 +148,7 @@ const { budgetRules, activeBudgets } = storeToRefs(budgetStore)
 const { loadBudgetRules, addBudgetRule, deleteBudgetRule, getRuleProgress } = budgetStore
 
 const { setBudgetFilter } = useExpenseFilters()
+const { success, danger } = useToast()
 const editing = ref(false)
 const newRule = reactive({
   category: 'all',
@@ -160,13 +163,27 @@ const isNewRuleValid = computed(() => newRule.amount > 0 && newRule.start_date &
 
 const submitNewRule = async () => {
   if (!isNewRuleValid.value) return
-  await addBudgetRule({
+  const result = await addBudgetRule({
     category: newRule.category,
     amount: newRule.amount,
     start_date: newRule.start_date,
     end_date: newRule.end_date,
   })
+  if (!result.ok) {
+    danger(`新增預算失敗：${result.error || '請稍後再試'}`)
+    return
+  }
+  success(result.syncStatus === 'pending' ? '預算已儲存在本機，等待同步' : '預算已新增')
   newRule.amount = '' as unknown as number
+}
+
+const removeRule = async (id: string) => {
+  const result = await deleteBudgetRule(id)
+  if (!result.ok) {
+    danger(`刪除預算失敗：${result.error || '請稍後再試'}`)
+    return
+  }
+  success(result.syncStatus === 'pending' ? '已在本機刪除預算，等待同步' : '預算已刪除')
 }
 
 const getCategoryLabel = (val: string) => {
@@ -186,6 +203,12 @@ const formatShortDate = (dateStr: string) => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.overspend-percent {
+  color: var(--danger);
+  font-family: var(--font-pixel);
+  font-size: 11px;
 }
 
 .budget-toolbar {
@@ -368,7 +391,7 @@ const formatShortDate = (dateStr: string) => {
 }
 
 .meter-card {
-  background: var(--bg-paper);
+  background: var(--surface-strong);
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);

@@ -6,6 +6,7 @@ export const useExpenseFilters = () => {
     const filterCategory = useState('expense-filter-category', () => 'all')
     const startDate = useState('expense-filter-start-date', () => '')
     const endDate = useState('expense-filter-end-date', () => '')
+    const filterSettlement = useState<'all' | 'unsettled'>('expense-filter-settlement', () => 'all')
 
     const resetFilters = () => {
         searchQuery.value = ''
@@ -13,6 +14,7 @@ export const useExpenseFilters = () => {
         filterCategory.value = 'all'
         startDate.value = ''
         endDate.value = ''
+        filterSettlement.value = 'all'
     }
 
     const setBudgetFilter = (category: string, start: string, end: string) => {
@@ -27,6 +29,7 @@ export const useExpenseFilters = () => {
         return searchQuery.value !== '' || 
                filterType.value !== 'all' || 
                filterCategory.value !== 'all' || 
+               filterSettlement.value !== 'all' ||
                startDate.value !== '' || 
                endDate.value !== ''
     })
@@ -37,6 +40,7 @@ export const useExpenseFilters = () => {
         filterCategory,
         startDate,
         endDate,
+        filterSettlement,
         resetFilters,
         setBudgetFilter,
         hasActiveFilters

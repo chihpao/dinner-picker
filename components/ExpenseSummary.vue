@@ -24,7 +24,7 @@
           type="button"
           :aria-pressed="filterMode === 'all'"
         >
-          全部
+          現金流
         </button>
         <button
           :class="['segment-btn', { active: filterMode === 'zibao' }]"
@@ -37,7 +37,7 @@
       </div>
 
       <p v-if="filterMode === 'zibao'" class="summary-hint">
-        本週平均 = 本週孜保支出 ÷ 2
+        孜保支出各半、保代墊全額應收；原始支出與結算收入會分開保留
       </p>
     </div>
 
@@ -45,36 +45,38 @@
       <article class="summary-card" style="--accent: var(--danger); animation-delay: 0ms;">
         <div class="card-accent"></div>
         <div class="card-inner">
-          <p class="summary-label">{{ viewLabel }}支出</p>
-          <AppNumberTicker :value="viewExpense" custom-class="summary-amount danger-text" />
+          <p class="summary-label">{{ firstCardLabel }}</p>
+          <AppNumberTicker :value="firstCardValue" custom-class="summary-amount danger-text" />
         </div>
       </article>
 
       <article class="summary-card" style="--accent: var(--success); animation-delay: 60ms;">
         <div class="card-accent"></div>
         <div class="card-inner">
-          <p class="summary-label">{{ viewLabel }}收入</p>
-          <AppNumberTicker :value="viewIncome" custom-class="summary-amount success-text" />
+          <p class="summary-label">{{ secondCardLabel }}</p>
+          <AppNumberTicker :value="secondCardValue" custom-class="summary-amount success-text" />
         </div>
       </article>
 
       <article class="summary-card" :class="{ highlight: filterMode === 'zibao' }" :style="{ '--accent': filterMode === 'zibao' ? 'var(--primary)' : 'var(--ink-light)', 'animation-delay': '120ms' }">
         <div class="card-accent"></div>
         <div class="card-inner">
-          <p class="summary-label">{{ averageLabel }}</p>
+          <p class="summary-label">{{ thirdCardLabel }}</p>
           <AppNumberTicker 
-            :value="viewAverage" 
-            :custom-class="['summary-amount', filterMode === 'zibao' ? 'primary-text' : '']" 
+            :value="thirdCardValue"
+            :custom-class="['summary-amount', filterMode === 'zibao' ? 'primary-text' : netClass]"
           />
         </div>
       </article>
     </div>
+    <p v-if="filterMode === 'all'" class="summary-secondary">{{ averageLabel }}：{{ formatCurrency(viewAverage) }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { vibrate } from '~/utils'
+import { vibrate, formatCurrency, startOfWeek, toISODate } from '~/utils'
+import { calculateElapsedAverage, calculateZibaoSettlementStatus } from '~/utils/expenseLogic'
 
 const props = withDefaults(defineProps<{
   isOpen?: boolean
@@ -83,7 +85,7 @@ const props = withDefaults(defineProps<{
 })
 
 const expensesStore = useExpensesStore()
-const { summaries, zibaoSummaries } = storeToRefs(expensesStore)
+const { summaries, zibaoSummaries, entries } = storeToRefs(expensesStore)
 const viewMode = ref<'week' | 'month' | 'year'>('week')
 const filterMode = ref<'all' | 'zibao'>('all')
 
@@ -131,19 +133,32 @@ const viewIncome = computed(() => {
 })
 
 const viewAverage = computed(() => {
-  if (filterMode.value === 'zibao') {
-    return Math.round(zibaoSummaries.value.weekExpense / 2)
-  }
-  if (viewMode.value === 'week') return Math.round(viewExpense.value / 7)
-  if (viewMode.value === 'month') return Math.round(viewExpense.value / 30)
-  return Math.round(viewExpense.value / 12)
+  return calculateElapsedAverage(viewExpense.value, viewMode.value)
 })
 
+const currentWeekEntries = computed(() => {
+  const weekStart = startOfWeek(new Date())
+  const weekEnd = new Date(weekStart)
+  weekEnd.setDate(weekEnd.getDate() + 6)
+  const start = toISODate(weekStart)
+  const end = toISODate(weekEnd)
+  return entries.value.filter(entry => entry.date >= start && entry.date <= end && entry.amount > 0)
+})
+
+const settlementStatus = computed(() => calculateZibaoSettlementStatus(currentWeekEntries.value))
+const netCashFlow = computed(() => viewIncome.value - viewExpense.value)
+const netClass = computed(() => netCashFlow.value >= 0 ? 'success-text' : 'danger-text')
+const firstCardLabel = computed(() => filterMode.value === 'zibao' ? '本週孜保支出' : `${viewLabel.value}支出`)
+const firstCardValue = computed(() => viewExpense.value)
+const secondCardLabel = computed(() => filterMode.value === 'zibao' ? '未結算應收' : `${viewLabel.value}收入`)
+const secondCardValue = computed(() => filterMode.value === 'zibao' ? settlementStatus.value.unsettledReceivable : viewIncome.value)
+const thirdCardLabel = computed(() => filterMode.value === 'zibao' ? '已結算金額' : `${viewLabel.value}淨現金流`)
+const thirdCardValue = computed(() => filterMode.value === 'zibao' ? settlementStatus.value.settledAmount : netCashFlow.value)
+
 const averageLabel = computed(() => {
-  if (filterMode.value === 'zibao') return '本週平均'
-  if (viewMode.value === 'week') return '日均支出'
-  if (viewMode.value === 'month') return '日均支出'
-  return '月均支出'
+  if (viewMode.value === 'week') return '截至今日日均'
+  if (viewMode.value === 'month') return '截至今日日均'
+  return '截至本月月均'
 })
 </script>
 
@@ -157,7 +172,7 @@ const averageLabel = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: var(--bg-paper);
+  background: var(--surface-strong);
   backdrop-filter: blur(12px) saturate(180%);
   -webkit-backdrop-filter: blur(12px) saturate(180%);
   border: 1px solid var(--border);
@@ -181,6 +196,13 @@ const averageLabel = computed(() => {
   font-size: 11px;
   color: var(--ink-light);
   font-family: var(--font-sans);
+}
+
+.summary-secondary {
+  margin: 0;
+  color: var(--ink-light);
+  font-size: 12px;
+  text-align: right;
 }
 
 .segment-group {
@@ -257,7 +279,7 @@ const averageLabel = computed(() => {
 }
 
 .summary-card {
-  background: var(--bg-paper);
+  background: rgba(255, 255, 255, 0.04);
   border: var(--border-width) solid var(--border);
   border-radius: 0;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);

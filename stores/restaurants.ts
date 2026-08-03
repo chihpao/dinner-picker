@@ -6,41 +6,33 @@ export interface DirectoryItem {
   orderUrl: string
   lat: number
   lng: number
-  distances?: {
-    home?: number
-    work?: number
-  }
 }
 
 export type Restaurant = DirectoryItem
 
-export interface Profile {
-  home?: { lat: number; lng: number }
-  work?: { lat: number; lng: number }
-}
-
 export const useRestaurantsStore = defineStore('restaurants', () => {
   const restaurants = ref<DirectoryItem[]>([])
   const drinks = ref<DirectoryItem[]>([])
-  const profile = ref<Profile | null>(null)
   const isLoading = ref(true)
+  const errorMessage = ref('')
   const activeTab = ref<'restaurants' | 'drinks'>('restaurants')
+  const recommendation = ref<DirectoryItem | null>(null)
 
   const fetchRestaurants = async () => {
     isLoading.value = true
+    errorMessage.value = ''
     const config = useRuntimeConfig()
     const base = config.app.baseURL
     try {
-      const [resData, drinkData, profileData] = await Promise.all([
+      const [resData, drinkData] = await Promise.all([
         $fetch<DirectoryItem[]>(`${base}restaurants.json`),
-        $fetch<DirectoryItem[]>(`${base}drinks.json`),
-        $fetch<Profile>(`${base}profile.json`)
+        $fetch<DirectoryItem[]>(`${base}drinks.json`)
       ])
       restaurants.value = resData || []
       drinks.value = drinkData || []
-      profile.value = profileData || null
     } catch (e) {
       console.error(e)
+      errorMessage.value = '餐廳資料載入失敗，請檢查網路後重試。'
     } finally {
       isLoading.value = false
     }
@@ -50,32 +42,33 @@ export const useRestaurantsStore = defineStore('restaurants', () => {
     return activeTab.value === 'restaurants' ? restaurants.value : drinks.value
   })
 
-  const processedItems = computed(() => {
-    const withDistance = currentItems.value.map(item => {
-      const distances: DirectoryItem['distances'] = {}
-      if (profile.value?.home) {
-        distances.home = haversine(profile.value.home.lat, profile.value.home.lng, item.lat, item.lng)
-      }
-      if (profile.value?.work) {
-        distances.work = haversine(profile.value.work.lat, profile.value.work.lng, item.lat, item.lng)
-      }
-      return { ...item, distances }
-    })
+  const processedItems = computed(() => currentItems.value)
 
-    return withDistance.sort((a, b) => {
-      const da = a.distances?.home ?? a.distances?.work ?? Infinity
-      const db = b.distances?.home ?? b.distances?.work ?? Infinity
-      return da - db
-    })
+  const pickRecommendation = () => {
+    const candidates = processedItems.value
+    if (!candidates.length) {
+      recommendation.value = null
+      return
+    }
+    const alternatives = recommendation.value && candidates.length > 1
+      ? candidates.filter(item => item.id !== recommendation.value?.id)
+      : candidates
+    recommendation.value = alternatives[Math.floor(Math.random() * alternatives.length)] ?? candidates[0] ?? null
+  }
+
+  watch(activeTab, () => {
+    recommendation.value = null
   })
 
   return {
     restaurants,
     drinks,
-    profile,
     isLoading,
+    errorMessage,
     activeTab,
+    recommendation,
     processedItems,
-    fetchRestaurants
+    fetchRestaurants,
+    pickRecommendation,
   }
 })

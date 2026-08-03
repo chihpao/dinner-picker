@@ -1,54 +1,51 @@
 <template>
   <div>
-    <AppHeader title="全消費總覽" :is-expenses="true" hideAuth>
-      <template #actions>
-        <button 
-          class="btn btn-sm header-icon-btn" 
-          @click="expenseListRef?.openSettleModal()" 
-          type="button"
-          title="孜保結算"
-        >
-          <span class="icon-btn-content">
-            <IconSettle class="w-4 h-4" />
-          </span>
-        </button>
-        <button 
-          class="btn btn-sm header-icon-btn" 
-          @click="togglePanel('summary')" 
+    <AppHeader title="全消費總覽" :is-expenses="true" :hide-auth="!auth.user" />
+
+    <div v-if="auth.user" class="overview-toolbar" aria-label="總覽工具">
+      <div class="overview-tabs">
+        <button
+          class="btn btn-sm overview-tool"
+          @click="activePanel = 'summary'"
           type="button"
           :class="{ active: activePanel === 'summary' }"
-          title="統計"
           :aria-pressed="activePanel === 'summary'"
         >
-          <span class="icon-btn-content">
-            <IconChartLine class="w-4 h-4" />
-          </span>
+          <IconChartLine class="w-4 h-4" />
+          <span>統計</span>
         </button>
-        <button 
-          class="btn btn-sm header-icon-btn" 
-          @click="togglePanel('budget')" 
+        <button
+          class="btn btn-sm overview-tool"
+          @click="activePanel = 'budget'"
           type="button"
           :class="{ active: activePanel === 'budget' }"
-          title="預算"
           :aria-pressed="activePanel === 'budget'"
         >
-          <span class="icon-btn-content">
-            <IconTarget class="w-4 h-4" />
-          </span>
+          <IconTarget class="w-4 h-4" />
+          <span>預算</span>
         </button>
-        <NuxtLink to="/total/entry?from=/total" class="btn btn-sm primary header-icon-btn" title="新增">
-          <span class="icon-btn-content">
-            <IconPlus class="w-4 h-4" />
-          </span>
+      </div>
+      <div class="overview-actions">
+        <button
+          class="btn btn-sm overview-tool"
+          @click="expenseListRef?.openSettleModal()"
+          type="button"
+          aria-label="開啟孜保結算"
+        >
+          <IconSettle class="w-4 h-4" />
+          <span>孜保結算</span>
+        </button>
+        <NuxtLink to="/total/entry?from=/total" class="btn btn-sm primary overview-tool" aria-label="新增記帳紀錄">
+          <IconPlus class="w-4 h-4" />
+          <span>新增記帳</span>
         </NuxtLink>
-      </template>
-      <template #bottom>
-        <section v-if="activePanel" class="dashboard-panel">
-          <ExpenseSummary v-show="activePanel === 'summary'" :is-open="true" />
-          <BudgetPanel v-show="activePanel === 'budget'" :is-open="true" />
-        </section>
-      </template>
-    </AppHeader>
+      </div>
+    </div>
+
+    <section v-if="auth.user" class="dashboard-panel">
+      <ExpenseSummary v-show="activePanel === 'summary'" :is-open="true" />
+      <BudgetPanel v-show="activePanel === 'budget'" :is-open="true" />
+    </section>
 
     <main class="expense-main">
       <ExpenseList ref="expenseListRef" />
@@ -63,10 +60,9 @@ import IconPlus from '~/components/icons/IconPlus.vue'
 import IconSettle from '~/components/icons/IconSettle.vue'
 
 const auth = useAuthStore()
-const expenses = useExpensesStore()
 const accounts = useAccountsStore()
 const expenseListRef = ref<any>(null)
-const activePanel = ref<'summary' | 'budget' | null>(null)
+const activePanel = ref<'summary' | 'budget'>('summary')
 const PANEL_PREF_KEY = 'dinnerPicker.total.activePanel.v2'
 
 onMounted(() => {
@@ -78,8 +74,8 @@ onMounted(() => {
     localStorage.removeItem('dinnerPicker.total.dashboard.tab.v1') // clear it so it doesn't always open
   } else {
     const saved = localStorage.getItem(PANEL_PREF_KEY) as any
-    if (saved === 'summary' || saved === 'budget' || saved === 'null') {
-      activePanel.value = saved === 'null' ? null : saved
+    if (saved === 'summary' || saved === 'budget') {
+      activePanel.value = saved
     }
   }
 })
@@ -88,10 +84,6 @@ watch(activePanel, (panel) => {
   if (!import.meta.client) return
   localStorage.setItem(PANEL_PREF_KEY, String(panel))
 })
-
-const togglePanel = (panel: 'summary' | 'budget') => {
-  activePanel.value = activePanel.value === panel ? null : panel
-}
 
 useHead({
   title: '全消費總覽｜今晚吃哪家？',
@@ -102,7 +94,6 @@ useHead({
 
 watch(() => auth.user, () => {
   if (auth.user) {
-    expenses.loadEntries()
     accounts.loadAccounts()
   }
 }, { immediate: true })
@@ -118,10 +109,30 @@ watch(() => auth.user, () => {
 .h-4 { height: 16px; }
 
 
-.header-icon-btn.active {
+.overview-tool.active {
   background: var(--primary-light);
   color: var(--primary);
   border-color: var(--primary);
+}
+
+.overview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.overview-tabs,
+.overview-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.overview-tool {
+  min-height: 42px;
+  gap: 7px;
+  text-decoration: none;
 }
 
 /* ── Dashboard Panel ────────────── */
@@ -134,9 +145,20 @@ watch(() => auth.user, () => {
 }
 
 @media (max-width: 720px) {
-  .header-icon-btn {
-    width: 40px;
-    height: 40px;
+  .overview-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .overview-tabs,
+  .overview-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overview-tool {
+    width: 100%;
+    padding-inline: 8px;
   }
 }
 </style>

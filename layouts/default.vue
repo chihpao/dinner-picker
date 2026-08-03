@@ -1,6 +1,7 @@
 <template>
   <div class="app-layout">
     <AppToast />
+    <AppSyncStatus />
     <div class="sidebar-wrapper" :class="{ collapsed: isCollapsed }">
       <AppSidebar />
     </div>

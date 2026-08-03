@@ -27,7 +27,7 @@
   - `expenses.ts` - 核心記帳資料流 (useExpensesStore)
   - `accounts.ts` - 帳戶 CRUD + pending sync (useAccountsStore)
   - `budget.ts` - 預算設定與進度追蹤 (useBudgetStore)
-  - `restaurants.ts` - 餐廳與距離排序 (useRestaurantsStore)
+  - `restaurants.ts` - 餐廳與隨機推薦 (useRestaurantsStore)
 - `composables/`
   - `useSupabase.ts` - Supabase client
   - `useSwipeNavigation.ts` - 手勢切頁
@@ -149,11 +149,13 @@ Use CSS vars from `assets/css/main.css`:
 |---|---|---|
 | `'general'` | 一般記帳（預設值） | 新增支出/收入時 |
 | `'zibao'` | 孜保平分 | 使用者在類型下拉選擇「孜保平分」 |
-| `'zi'` | 孜代墊 | 使用者在類型下拉選擇「孜」 |
+| `'zi'` | 保代墊 | 使用者在類型下拉選擇「保代墊」 |
 | `'transfer'` | 轉帳 | 轉帳功能自動寫入 |
 
 - 當 `sub_type` 為 `null`/`undefined` 時，一律回退為 `'general'`（`entry.sub_type ?? 'general'`）。
 - **不要新增其他 sub_type 值。**
+- 新建立的轉帳兩筆紀錄必須共用 `transfer_group_id`，新增、編輯與刪除必須成對執行。
+- 結算使用 `settlement_group_id`、`settled_at`、`settled_amount` 保存狀態，不以改寫原始金額代表結算。
 
 ### 11.2 轉帳判斷函式 `isTransferEntry()`
 
@@ -204,9 +206,10 @@ const zibaoSummaries = computed(() => calculateSummaries((e) => e.sub_type === '
 | 行為 | 說明 |
 |---|---|
 | 時間維度鎖定 | 強制 `viewMode = 'week'`，禁用月/年切換 |
-| 支出/收入卡片 | 顯示孜保專屬的週支出/收入金額 |
-| 第三張卡片 | **「本週平均」 = `weekExpense / 2`**（兩人平分，不是除以天數） |
-| 提示文字 | `本週平均 = 本週孜保支出 ÷ 2` |
+| 第一張卡片 | 顯示本週孜保原始支出 |
+| 第二張卡片 | 顯示未結算應收，包含孜保平分的一半與保代墊全額 |
+| 第三張卡片 | 顯示本週已結算金額，來源為原始紀錄的 `settled_amount` |
+| 提示文字 | 說明孜保各半、保代墊全額與原始支出保留原則 |
 | 視覺 | `.highlight` 樣式：淺紫邊框 `#c7c6f7` + 漸層背景，金額文字紫色 |
 
 **孜模式行為**：
@@ -215,8 +218,14 @@ const zibaoSummaries = computed(() => calculateSummaries((e) => e.sub_type === '
 |---|---|
 | 記帳語意 | 使用者先幫女朋友出的支出 |
 | 統計摘要 | 不納入孜保平均，只作為一般支出進入總覽，直到結算 |
-| 結算 | 金額改為 `0`，`sub_type` 改為 `'general'`，備註加上已結算、原價與孜應收金額 |
-| 應收預覽 | 結算 modal 需把孜保平分的一半加上孜代墊全額，顯示為本次應向女朋友收 |
+| 結算 | 原始金額與 `sub_type` 保持不變，寫入結算欄位，並在實際收款日新增一筆一般收入 |
+| 應收預覽 | 結算 modal 需把孜保平分的一半加上保代墊全額，顯示為本次應向女朋友收 |
+
+**結算共通規則**：
+- 原始支出不可因結算而改寫，避免歷史月份、預算與帳戶現金流被事後改變。
+- 孜保應收先加總全部符合範圍的孜保金額後除以 2 並四捨五入，再以固定順序分配奇數餘額。
+- 結算收入日期使用實際收款日期，帳戶沿用原始支出的帳戶。
+- 原始紀錄與新增收入共用 `settlement_group_id`，同批次原子寫入。
 
 ### 11.6 Supabase 同步
 
@@ -231,5 +240,6 @@ const zibaoSummaries = computed(() => calculateSummaries((e) => e.sub_type === '
 4. 孜保模式只看**週**，不可擴展到月或年。
 5. 統計計算順序：排除轉帳 → 再篩選孜保，順序不可反。
 6. 類型下拉只在支出（非轉帳）時顯示。
-7. 編輯轉帳紀錄時 sub_type 是唯讀的。
+7. 編輯轉帳紀錄時 sub_type、方向、帳戶與備註是唯讀的，日期與金額必須成對更新。
 8. `isTransferEntry()` 在所有檔案中邏輯必須一致。
+9. 結算不得改寫原始支出金額，必須新增實際收款日的結算收入。

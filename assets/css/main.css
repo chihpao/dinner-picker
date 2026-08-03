@@ -29,6 +29,7 @@
   
   --success: #3B82F6;
   --success-bg: rgba(59, 130, 246, 0.1);
+  --warning: #D97706;
   
   --danger: #E53E3E;
   
@@ -63,6 +64,7 @@
 
   --glass-bg: rgba(255, 255, 255, 0.04);
   --glass-border: rgba(168, 85, 247, 0.3);
+  --surface-strong: rgba(10, 10, 15, 0.92);
 
   --spring-bounce: cubic-bezier(0.175, 0.885, 0.32, 1.275);
   --spring-smooth: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -354,7 +356,7 @@ body::after {
   border: 1px solid var(--border);
   font-family: var(--font-sans);
   font-size: 14px;
-  background: var(--bg-paper);
+  background: var(--surface-strong);
   color: var(--ink);
   transition: border-color 0.2s;
 }
@@ -362,6 +364,27 @@ body::after {
 .input:focus, .select:focus {
   outline: none;
   border-color: var(--primary);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible {
+  outline: 3px solid var(--cursed-cyan);
+  outline-offset: 3px;
+}
+
+.expense-main {
+  position: relative;
+  z-index: 1;
+}
+
+.amount-signature,
+.summary-amount,
+.entry-amount,
+.balance-amount {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Utilities */
@@ -678,5 +701,16 @@ body::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 720px) {
+  body::before {
+    opacity: 0.55;
+    animation: none;
+  }
+
+  .cursed-text {
+    animation: none;
   }
 }

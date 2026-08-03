@@ -1,12 +1,20 @@
 <template>
   <section class="panel">
-    <div v-if="!user" class="auth-gate panel">
-      <p>請先登入再管理帳戶</p>
-    </div>
+    <AppEmptyState v-if="!user" title="請先登入" message="登入後才能查看餘額、編輯帳戶與同步記帳資料。">
+      <button class="btn primary" type="button" @click="signInWithGoogle('/total/accounts')">使用 Google 登入</button>
+    </AppEmptyState>
 
     <template v-else>
+      <div v-if="loading" class="account-list" aria-label="正在載入帳戶">
+        <div v-for="index in 4" :key="index" class="account-card account-skeleton" aria-hidden="true">
+          <span class="skeleton-line skeleton-title"></span>
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line skeleton-short"></span>
+        </div>
+      </div>
+
       <AppEmptyState 
-        v-if="!accounts.length" 
+        v-else-if="!accounts.length"
         title="開一個來管管錢" 
         message="設定帳戶，讓每一筆花費都有它的歸屬。"
       >
@@ -45,7 +53,7 @@
                 </label>
 
                 <label class="input-group full-width">
-                  <span class="label-text">初始餘額</span>
+                  <span class="label-text">{{ editForm.kind === 'card' ? '期初應付金額' : '初始餘額' }}</span>
                   <div class="amount-input-wrapper">
                     <span class="currency-symbol">NT$</span>
                     <input v-model.number="editForm.balance" type="number" class="form-input amount-input" required>
@@ -67,10 +75,10 @@
                 <span class="kind-tag" :class="account.kind">{{ accountKindLabel(account.kind) }}</span>
               </div>
               <div class="card-actions">
-                 <button class="icon-btn" @click="startEdit(account)" title="編輯">
+                 <button class="icon-btn" @click="startEdit(account)" title="編輯" :aria-label="`編輯${account.name}`">
                   <IconEdit />
                  </button>
-                 <button class="icon-btn danger" @click="requestDelete(account.id)" title="刪除">
+                 <button class="icon-btn danger" @click="requestDelete(account.id)" title="刪除" :aria-label="`刪除${account.name}`">
                   <IconTrash />
                  </button>
               </div>
@@ -78,25 +86,26 @@
 
             <div class="card-stats">
               <div class="stat-row">
-                 <span class="stat-label">初始</span>
+                 <span class="stat-label">{{ account.kind === 'card' ? '期初應付' : '初始' }}</span>
                  <span class="stat-value">{{ formatCurrency(account.balance || 0) }}</span>
               </div>
               <div class="stat-row">
-                 <span class="stat-label">收入</span>
-                 <span class="stat-value income">+{{ formatCurrency(accountStats.get(account.id)?.income || 0) }}</span>
+                 <span class="stat-label">{{ account.kind === 'card' ? '繳款／退款' : '收入' }}</span>
+                 <span class="stat-value income">{{ account.kind === 'card' ? '-' : '+' }}{{ formatCurrency(accountStats.get(account.id)?.income || 0) }}</span>
               </div>
               <div class="stat-row">
-                 <span class="stat-label">支出</span>
-                 <span class="stat-value expense">-{{ formatCurrency(accountStats.get(account.id)?.expense || 0) }}</span>
+                 <span class="stat-label">{{ account.kind === 'card' ? '新增消費' : '支出' }}</span>
+                 <span class="stat-value expense">{{ account.kind === 'card' ? '+' : '-' }}{{ formatCurrency(accountStats.get(account.id)?.expense || 0) }}</span>
               </div>
             </div>
 
             <div class="card-balance">
-              <span class="balance-label">目前餘額</span>
+              <span class="balance-label">{{ account.kind === 'card' ? '目前應付' : '目前餘額' }}</span>
               <AppNumberTicker 
-                :value="accountCurrentBalance(account.id, account.balance)" 
-                :custom-class="['balance-amount', accountCurrentBalance(account.id, account.balance) < 0 ? 'negative' : '']"
+                :value="accountCurrentBalance(account.id, account.balance, account.kind)"
+                :custom-class="['balance-amount', account.kind !== 'card' && accountCurrentBalance(account.id, account.balance, account.kind) < 0 ? 'negative' : '']"
               />
+              <span class="last-activity">{{ accountLastActivity(account.id) }}</span>
             </div>
           </template>
         </article>
@@ -128,11 +137,11 @@
 
     <Teleport to="body">
        <transition name="fade">
-         <div v-if="deleteModal.open" class="bottom-sheet-overlay" @click.self="cancelDelete">
-           <div class="bottom-sheet">
+         <div v-if="deleteModal.open" class="bottom-sheet-overlay" @click.self="cancelDelete" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
+           <div ref="deleteDialogRef" class="bottom-sheet" tabindex="-1">
              <div class="bottom-sheet-handle"></div>
              <div class="modal-header">
-               <h3>刪除帳戶</h3>
+               <h3 id="delete-account-title">刪除帳戶</h3>
              </div>
              <div class="modal-content">
                <p>確定要刪除「{{ targetAccountName }}」嗎？</p>
@@ -162,9 +171,10 @@ import { vibrate } from '~/utils'
 
 const authStore = useAuthStore()
 const { user } = storeToRefs(authStore)
+const { signInWithGoogle } = authStore
 
 const accountsStore = useAccountsStore()
-const { accounts } = storeToRefs(accountsStore)
+const { accounts, loading } = storeToRefs(accountsStore)
 const { updateAccount, deleteAccount } = accountsStore
 
 const expensesStore = useExpensesStore()
@@ -199,9 +209,9 @@ const deleteImpactCount = computed(() => {
   return entries.value.filter(entry => entry.account_id === deleteModal.targetId).length
 })
 
-const accountCurrentBalance = (accountId: string, balance: number) => {
+const accountCurrentBalance = (accountId: string, balance: number, kind: 'bank' | 'cash' | 'card') => {
   const net = accountStats.value.get(accountId)?.net || 0
-  return (balance || 0) - net
+  return kind === 'card' ? (balance || 0) + net : (balance || 0) - net
 }
 
 const accountStats = computed(() => {
@@ -239,6 +249,13 @@ const accountKindLabel = (kind: string) => {
   return labels[kind] || '銀行'
 }
 
+const accountLastActivity = (accountId: string) => {
+  const latest = entries.value
+    .filter(entry => entry.account_id === accountId)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)[0]
+  return latest ? `最近異動 ${formatDate(latest.date)}` : '尚無記帳異動'
+}
+
 const requestDelete = (id: string) => {
   deleteModal.targetId = id
   deleteModal.open = true
@@ -248,15 +265,20 @@ const cancelDelete = () => {
   deleteModal.open = false
   deleteModal.targetId = null
 }
+const { dialogRef: deleteDialogRef } = useDialogAccessibility(toRef(deleteModal, 'open'), cancelDelete)
 
 const confirmDelete = async () => {
   if (!deleteModal.targetId || deletingAccount.value) return
   deletingAccount.value = true
   try {
-    await deleteAccount(deleteModal.targetId)
+    const result = await deleteAccount(deleteModal.targetId)
+    if (!result.ok) {
+      danger(`刪除失敗：${result.error || '請稍後再試'}`)
+      return
+    }
     deleteModal.open = false
     deleteModal.targetId = null
-    success('帳戶已刪除')
+    success(result.syncStatus === 'pending' ? '已在本機刪除帳戶，等待同步' : '帳戶已刪除')
   } catch (err) {
     danger(`刪除失敗：${(err as Error).message}`)
   } finally {
@@ -290,13 +312,17 @@ const saveEdit = async (id: string) => {
     danger('請輸入正確的初始金額')
     return
   }
-  await updateAccount({
+  const result = await updateAccount({
     ...target,
     name: editForm.name.trim(),
     kind: editForm.kind,
     balance: Math.round(editForm.balance),
   })
-  success('帳戶已更新')
+  if (!result.ok) {
+    danger(`更新失敗：${result.error || '請稍後再試'}`)
+    return
+  }
+  success(result.syncStatus === 'pending' ? '已在本機更新帳戶，等待同步' : '帳戶已更新')
   editingId.value = null
 }
 </script>
@@ -412,7 +438,7 @@ const saveEdit = async (id: string) => {
 }
 
 .account-card {
-  background: var(--bg-paper);
+  background: var(--surface-strong);
   border: 1px solid var(--border);
   border-radius: 0;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
@@ -425,6 +451,34 @@ const saveEdit = async (id: string) => {
   transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.2s, border-color 0.2s;
   position: relative;
   overflow: hidden;
+}
+.account-skeleton {
+  min-height: 210px;
+  justify-content: center;
+}
+
+.skeleton-line {
+  display: block;
+  width: 100%;
+  height: 16px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--bg-body) 25%, var(--border) 50%, var(--bg-body) 75%);
+  background-size: 200% 100%;
+  animation: accountSkeleton 1.2s ease-in-out infinite;
+}
+
+.skeleton-title {
+  width: 55%;
+  height: 24px;
+}
+
+.skeleton-short {
+  width: 72%;
+}
+
+@keyframes accountSkeleton {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
 }
 
 .account-card:hover {
@@ -563,6 +617,12 @@ const saveEdit = async (id: string) => {
   letter-spacing: -0.03em;
 }
 .balance-amount.negative { color: var(--danger); }
+
+.last-activity {
+  margin-top: 4px;
+  color: var(--ink-light);
+  font-size: 10px;
+}
 
 .edit-mode-layout {
   display: flex;

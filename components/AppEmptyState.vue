@@ -33,10 +33,14 @@ defineProps<{
   justify-content: center;
   padding: 56px 24px;
   text-align: center;
-  background: transparent;
+  background: rgba(10, 10, 15, 0.9);
+  border: 1px solid rgba(168, 85, 247, 0.34);
+  box-shadow: var(--shadow-sm);
   margin: 16px 0;
   animation: fadeIn 0.5s ease both;
   min-height: 240px;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
 .empty-illustration {

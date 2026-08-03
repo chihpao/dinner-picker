@@ -1,12 +1,12 @@
 <template>
-  <div class="bottom-sheet-overlay" @click.self="cancelEdit" role="dialog" aria-modal="true">
-    <div class="bottom-sheet">
+  <div class="bottom-sheet-overlay" @click.self="cancelEdit" role="dialog" aria-modal="true" aria-labelledby="edit-expense-title">
+    <div ref="dialogRef" class="bottom-sheet" tabindex="-1">
       <div class="bottom-sheet-handle"></div>
       <div class="modal-header">
-        <h3>編輯紀錄</h3>
+        <h3 id="edit-expense-title">編輯紀錄</h3>
       </div>
       <div class="edit-form-layout">
-        <div class="edit-group type-group">
+        <div v-if="!isEditingTransfer" class="edit-group type-group">
           <div class="type-toggle">
             <button 
               type="button" 
@@ -24,6 +24,7 @@
             </button>
           </div>
         </div>
+        <p v-else class="transfer-pair-hint">轉帳會成對更新日期與金額；帳戶、方向與備註不可單獨修改。</p>
 
         <div class="edit-group date-group">
           <label class="input-label">
@@ -51,7 +52,7 @@
         <div class="edit-group detail-group">
           <label class="input-label">
             <span>帳戶</span>
-            <select v-model="editForm.account_id">
+            <select v-model="editForm.account_id" :disabled="isEditingTransfer">
               <option value="">未指定</option>
               <option v-for="account in accounts" :key="account.id" :value="account.id">
                 {{ account.name }}
@@ -84,13 +85,13 @@
 
           <label class="input-label flex-grow">
             <span>備註</span>
-            <input type="text" v-model="editForm.note" placeholder="備註...">
+            <input type="text" v-model="editForm.note" placeholder="備註..." :readonly="isEditingTransfer">
           </label>
         </div>
 
         <div class="edit-actions">
-          <button :class="['btn', editForm.type === 'income' ? 'success' : 'primary']" @click="saveEdit" type="button">儲存</button>
-          <button class="btn danger" @click="deleteFromEdit" type="button">刪除</button>
+          <button :class="['btn', editForm.type === 'income' ? 'success' : 'primary']" @click="saveEdit" type="button" :disabled="saving || deleting">{{ saving ? '儲存中...' : '儲存' }}</button>
+          <button class="btn danger" @click="deleteFromEdit" type="button" :disabled="saving || deleting">{{ deleting ? '刪除中...' : isEditingTransfer ? '刪除整筆轉帳' : '刪除' }}</button>
           <button class="btn" @click="cancelEdit" type="button">取消</button>
         </div>
       </div>
@@ -123,6 +124,9 @@ const expensesStore = useExpensesStore()
 const { updateEntry, deleteEntry } = expensesStore
 
 const { success, danger } = useToast()
+const saving = ref(false)
+const deleting = ref(false)
+const dialogOpen = ref(true)
 
 const editForm = reactive({
   date: '',
@@ -155,37 +159,52 @@ onMounted(() => {
 watch(() => props.entry, syncForm)
 
 const cancelEdit = () => {
+  dialogOpen.value = false
   emit('close')
 }
+const { dialogRef } = useDialogAccessibility(dialogOpen, cancelEdit)
 
 const saveEdit = async () => {
-  if (!props.entry) return
+  if (!props.entry || saving.value) return
   if (!editForm.date) return danger('請選擇日期')
+  if (!editForm.amount || editForm.amount <= 0) return danger('請輸入正確金額')
   
   const finalAmount = editForm.type === 'income' ? -Math.abs(editForm.amount) : Math.abs(editForm.amount)
   const nextSubType = isEditingTransfer.value ? 'transfer' : (editForm.type === 'expense' ? editForm.sub_type : 'general')
 
-  await updateEntry({
-    ...props.entry,
-    date: editForm.date,
-    amount: Math.round(finalAmount),
-    note: editForm.note ?? '',
-    account_id: editForm.account_id || null,
-    sub_type: nextSubType,
-    category: editForm.type === 'expense' ? (editForm.category || null) : null,
-  })
-  
-  emit('close')
+  saving.value = true
+  try {
+    const result = await updateEntry({
+      ...props.entry,
+      date: editForm.date,
+      amount: Math.round(finalAmount),
+      note: editForm.note ?? '',
+      account_id: editForm.account_id || null,
+      sub_type: nextSubType,
+      category: editForm.type === 'expense' ? (editForm.category || null) : null,
+    })
+    if (!result.ok) return danger(`更新失敗：${result.error || '請稍後再試'}`)
+    success(result.syncStatus === 'pending' ? '已在本機更新，等待同步' : isEditingTransfer.value ? '轉帳已成對更新' : '紀錄已更新')
+    cancelEdit()
+  } finally {
+    saving.value = false
+  }
 }
 
 const deleteFromEdit = async () => {
-  if (!props.entry) return
+  if (!props.entry || deleting.value) return
   const id = props.entry.id
-  await deleteEntry(id)
-  vibrate(40)
-  success('成功刪除紀錄')
-  emit('deleted', id)
-  emit('close')
+  deleting.value = true
+  try {
+    const result = await deleteEntry(id)
+    if (!result.ok) return danger(`刪除失敗：${result.error || '請稍後再試'}`)
+    vibrate(40)
+    success(result.syncStatus === 'pending' ? '已在本機刪除，等待同步' : isEditingTransfer.value ? '整筆轉帳已刪除' : '紀錄已刪除')
+    emit('deleted', id)
+    cancelEdit()
+  } finally {
+    deleting.value = false
+  }
 }
 
 const adjustAmount = (delta: number) => {
@@ -201,6 +220,15 @@ const setYesterday = () => {
 </script>
 
 <style scoped>
+.transfer-pair-hint {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--primary);
+  color: var(--ink-light);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .modal-header h3 {
   font-size: 18px;
   text-align: center;

@@ -1,32 +1,52 @@
 <template>
   <section class="panel">
     <div v-if="user && entries.length" class="list-toolbar">
-      <label class="search-box">
-        <input v-model.trim="searchQuery" type="text" placeholder="追蹤咒力殘穢 (搜尋)...">
-      </label>
-      <select v-model="filterType" class="filter-select">
-        <option value="all">全部</option>
-        <option value="expense">支出</option>
-        <option value="income">收入</option>
-        <option value="zibao">孜保</option>
-        <option value="zi">孜</option>
-        <option value="transfer">轉帳</option>
-      </select>
-      <select v-model="filterCategory" class="filter-select filter-category">
-        <option value="all">類別</option>
-        <option v-for="cat in EXPENSE_CATEGORIES" :key="cat.value" :value="cat.value">
-          {{ cat.label }}
-        </option>
-      </select>
-      <div class="filter-dates" v-if="hasActiveFilters || startDate || endDate">
-        <input v-model="startDate" type="date" class="filter-select date-input" placeholder="開始">
-        <span class="date-sep">~</span>
-        <input v-model="endDate" type="date" class="filter-select date-input" placeholder="結束">
-        <button v-if="hasActiveFilters" @click="resetFilters" class="btn btn-sm reset-btn" title="清除篩選">
-          <IconX class="w-3 h-3" />
+      <div class="toolbar-primary">
+        <label class="search-box">
+          <span class="sr-only">搜尋記帳紀錄</span>
+          <input v-model.trim="searchQuery" type="search" placeholder="搜尋備註、帳戶、日期或金額">
+        </label>
+        <button class="btn filter-toggle" type="button" @click="filtersExpanded = !filtersExpanded" :aria-expanded="filtersExpanded">
+          篩選<span v-if="hasActiveFilters" class="active-filter-dot"></span>
         </button>
       </div>
-      <span class="result-count">顯示 {{ sortedEntries.length }} / {{ entries.length }}</span>
+      <div class="quick-filters" aria-label="快速篩選">
+        <button type="button" :class="{ active: quickRange === 'week' }" @click="setQuickRange('week')">本週</button>
+        <button type="button" :class="{ active: quickRange === 'month' }" @click="setQuickRange('month')">本月</button>
+        <button type="button" :class="{ active: filterType === 'zibao' }" @click="toggleTypeFilter('zibao')">孜保</button>
+        <button type="button" :class="{ active: filterType === 'zi' }" @click="toggleTypeFilter('zi')">保代墊</button>
+        <button type="button" :class="{ active: filterSettlement === 'unsettled' }" @click="toggleUnsettled">未結算</button>
+      </div>
+      <div v-if="filtersExpanded || hasActiveFilters" class="filter-panel">
+        <select v-model="filterType" class="filter-select" aria-label="收支類型">
+          <option value="all">全部類型</option>
+          <option value="expense">支出</option>
+          <option value="income">收入</option>
+          <option value="zibao">孜保</option>
+          <option value="zi">孜</option>
+          <option value="transfer">轉帳</option>
+        </select>
+        <select v-model="filterCategory" class="filter-select filter-category" aria-label="支出類別">
+          <option value="all">全部類別</option>
+          <option v-for="cat in EXPENSE_CATEGORIES" :key="cat.value" :value="cat.value">
+            {{ cat.label }}
+          </option>
+        </select>
+        <div class="filter-dates">
+          <label><span>開始日期</span><input v-model="startDate" type="date" class="filter-select date-input"></label>
+          <span class="date-sep">～</span>
+          <label><span>結束日期</span><input v-model="endDate" type="date" class="filter-select date-input"></label>
+        </div>
+        <button v-if="hasActiveFilters" @click="resetFilters" class="btn btn-sm reset-btn" type="button" aria-label="清除所有篩選">
+          <IconX class="w-3 h-3" /><span>清除</span>
+        </button>
+      </div>
+      <span class="result-count">顯示 {{ sortedEntries.length }} / {{ totalTransactionCount }} 筆交易</span>
+    </div>
+
+    <div v-if="user && !accounts.length" class="account-notice">
+      <span>目前沒有帳戶，既有紀錄仍會正常顯示為未指定帳戶。</span>
+      <NuxtLink to="/total/add-account" class="btn btn-sm">新增帳戶</NuxtLink>
     </div>
     
     <AppEmptyState 
@@ -37,29 +57,25 @@
       <template #icon>
         <IconTarget style="width: 64px; height: 64px; color: var(--border)" />
       </template>
+      <button class="btn primary" type="button" @click="signInWithGoogle('/total')">使用 Google 登入</button>
     </AppEmptyState>
 
     <AppEmptyState 
-      v-else-if="!accounts.length" 
-      title="還沒開戶？" 
-      message="設定帳戶可以讓你更清楚錢都花在哪個錢包或銀行。"
-    >
-      <template #icon>
-        <IconBank style="width: 64px; height: 64px; color: var(--border)" />
-      </template>
-      <NuxtLink to="/total/add-account" class="btn primary">
-        前往新增帳戶
-      </NuxtLink>
-    </AppEmptyState>
-
-    <AppEmptyState 
-      v-else-if="!entries.length" 
-      title="領域展開：未觀測" 
-      message="尚未觀測到咒力流動，請記下第一筆紀錄。"
+      v-else-if="!entries.length"
+      title="尚無記帳紀錄"
+      message="新增第一筆支出、收入或轉帳，開始掌握金流。"
     >
       <NuxtLink to="/total/entry" class="btn primary">
-        注入咒力 (記帳)
+        新增記帳
       </NuxtLink>
+    </AppEmptyState>
+
+    <AppEmptyState
+      v-else-if="sortedEntries.length === 0"
+      title="找不到符合條件的紀錄"
+      message="請調整搜尋文字或清除篩選條件。"
+    >
+      <button class="btn primary" type="button" @click="resetFilters">清除篩選</button>
     </AppEmptyState>
     
     <div v-else class="expense-list-container">
@@ -145,6 +161,7 @@
               <span v-if="entry.category" class="category-badge compact-category">
                 {{ categoryLabel(entry.category) }}
               </span>
+              <span v-if="entry.settled_at" class="settled-badge">已結算</span>
               <span 
                 class="compact-note" 
                 :class="{ 'is-expanded': isExpanded(entry.id) }"
@@ -169,6 +186,7 @@
               <span class="type-badge" :class="typeClass(entry)">
                 {{ typeLabel(entry) }}
               </span>
+              <span v-if="entry.settled_at" class="settled-badge">已結算</span>
             </div>
 
             <div class="cell category-cell">
@@ -186,7 +204,7 @@
             </div>
             
             <div class="cell actions-cell text-center">
-              <button class="icon-btn" @click="startEdit(entry)" type="button" title="編輯">
+              <button class="icon-btn" @click="startEdit(entry)" type="button" title="編輯" :aria-label="`編輯 ${formatDate(entry.date)} ${formatCurrency(Math.abs(entry.amount))} 紀錄`">
                 <IconEdit />
               </button>
             </div>
@@ -197,11 +215,11 @@
 
     <Teleport to="body">
       <transition name="fade">
-        <div v-if="bulkModalOpen" class="bottom-sheet-overlay" @click.self="closeBulkDelete" role="dialog" aria-modal="true">
-          <div class="bottom-sheet">
+        <div v-if="bulkModalOpen" class="bottom-sheet-overlay" @click.self="closeBulkDelete" role="dialog" aria-modal="true" aria-labelledby="bulk-delete-title">
+          <div ref="bulkDialogRef" class="bottom-sheet" tabindex="-1">
             <div class="bottom-sheet-handle"></div>
             <div class="modal-header">
-              <h3 class="text-danger">執行祓除 (刪除)</h3>
+              <h3 id="bulk-delete-title" class="text-danger">刪除記帳紀錄</h3>
             </div>
             <div class="modal-content">
               <p>確定要刪除選取的 {{ selectedCount }} 筆紀錄嗎？此操作無法復原。</p>
@@ -215,72 +233,42 @@
       </transition>
 
       <transition name="fade">
-        <div v-if="zibaoSettleModalOpen" class="bottom-sheet-overlay" @click.self="closeSettleModal" role="dialog" aria-modal="true">
-          <div class="bottom-sheet">
+        <div v-if="zibaoSettleModalOpen" class="bottom-sheet-overlay" @click.self="closeSettleModal" role="dialog" aria-modal="true" aria-labelledby="settlement-title">
+          <div ref="settlementDialogRef" class="bottom-sheet" tabindex="-1">
             <div class="bottom-sheet-handle"></div>
             <div class="modal-header">
-              <h3>💰 祓除孜保咒靈 (結算)</h3>
+              <h3 id="settlement-title">孜保結算</h3>
             </div>
             <div class="modal-content">
-              <p style="font-size: 13px; color: var(--ink-light); margin-bottom: 16px;">
-                系統會自動結算範圍內「未結算」的孜保平分與孜代墊，並轉為一般紀錄。
+              <p class="settlement-description">
+                原始支出會完整保留，系統會在收款日新增對應的結算收入，確保歷史金流可追溯。
               </p>
-
-              <div
-                v-if="unsettledSettlementEntries.length > 0 && !isExorcising"
-                class="cursed-spirit-silhouette"
-                :class="{ 'size-special': settleTotalReceivable >= 1000 }"
-              >
-                <svg viewBox="0 0 120 100" fill="none" class="spirit-svg">
-                  <path d="M60,8 Q42,12 36,28 Q28,42 32,58 Q26,68 30,80 Q38,92 52,90 L68,90 Q82,92 90,80 Q94,68 88,58 Q92,42 84,28 Q78,12 60,8 Z" fill="rgba(147,51,234,0.15)" stroke="var(--primary-light)" stroke-width="1.5" opacity="0.7"/>
-                  <circle cx="48" cy="38" r="4" fill="var(--blood-red)" opacity="0.8" class="spirit-eye"/>
-                  <circle cx="72" cy="38" r="4" fill="var(--blood-red)" opacity="0.8" class="spirit-eye"/>
-                  <path d="M48,54 Q60,62 72,54" stroke="var(--primary-light)" stroke-width="1.5" fill="none" opacity="0.5"/>
-                  <path d="M40,72 L44,76 M48,74 L52,78 M56,72 L60,76 M64,72 L68,76 M72,74 L76,78 M80,72 L84,76" stroke="var(--primary-light)" stroke-width="0.8" opacity="0.4"/>
-                </svg>
-                <div class="spirit-label">未祓除呪靈</div>
+              <div class="settlement-period">
+                <label><span>結算開始日</span><input type="date" v-model="settleStartDate" class="input"></label>
+                <span>～</span>
+                <label><span>結算結束日</span><input type="date" v-model="settleEndDate" class="input"></label>
               </div>
 
-              <div v-if="isExorcising" class="exorcism-stage">
-                <div class="black-flash-burst"></div>
-                <svg viewBox="0 0 120 100" fill="none" class="spirit-shattering">
-                  <polygon points="60,8 42,12 36,28 32,20" fill="rgba(147,51,234,0.3)" stroke="var(--primary-light)" stroke-width="1"/>
-                  <polygon points="60,8 78,12 84,28 88,20" fill="rgba(147,51,234,0.2)" stroke="var(--primary-light)" stroke-width="1"/>
-                  <polygon points="36,28 28,42 32,58 24,48" fill="rgba(147,51,234,0.25)" stroke="var(--primary)" stroke-width="1"/>
-                  <polygon points="84,28 92,42 88,58 96,48" fill="rgba(147,51,234,0.2)" stroke="var(--primary)" stroke-width="1"/>
-                  <polygon points="32,58 30,80 38,70 40,62" fill="rgba(239,68,68,0.3)" stroke="var(--blood-red)" stroke-width="1"/>
-                  <polygon points="88,58 90,80 82,70 80,62" fill="rgba(239,68,68,0.25)" stroke="var(--blood-red)" stroke-width="1"/>
-                  <polygon points="38,70 52,90 48,78" fill="rgba(147,51,234,0.2)" stroke="var(--primary-light)" stroke-width="1"/>
-                  <polygon points="82,70 68,90 72,78" fill="rgba(147,51,234,0.2)" stroke="var(--primary-light)" stroke-width="1"/>
-                </svg>
-                <div class="exorcism-text">祓除</div>
-              </div>
+              <label class="settlement-date-field">
+                <span>實際收款日期</span>
+                <input type="date" v-model="settlementDate" class="input">
+              </label>
 
-              <div class="edit-group date-group" style="margin: 16px 0;">
-                <div style="display: flex; gap: 8px; align-items: center;">
-                  <input type="date" v-model="settleStartDate" class="input" style="flex: 1; height: 36px; padding: 0 8px;">
-                  <span style="color: var(--ink-light);">~</span>
-                  <input type="date" v-model="settleEndDate" class="input" style="flex: 1; height: 36px; padding: 0 8px;">
-                </div>
-              </div>
-
-              <div style="background: rgba(255,255,255,0.05); padding: 12px; border-radius: 8px; margin-bottom: 16px; border: 1px dashed var(--border);">
+              <div class="settlement-preview">
                 <template v-if="unsettledSettlementEntries.length > 0">
-                  <p style="margin: 0 0 4px; font-size: 13px; font-weight: 600;">預覽結果：</p>
-                  <p style="margin: 0; font-size: 13px; color: var(--ink-light); line-height: 1.6;">
-                    孜保平分 <strong>{{ unsettledZibaoEntries.length }}</strong> 筆，原始總額 <strong style="color: var(--danger); font-family: var(--font-pixel);">{{ formatCurrency(settleZibaoOriginal) }}</strong>，個人支出 <strong style="color: var(--success); font-family: var(--font-pixel);">{{ formatCurrency(settleZibaoPersonal) }}</strong>。<br>
-                    保代墊 <strong>{{ unsettledZiEntries.length }}</strong> 筆，應收 <strong style="color: var(--primary); font-family: var(--font-pixel);">{{ formatCurrency(settleZiReceivable) }}</strong>。<br>
-                    本次應向孜收 <strong style="color: var(--primary); font-family: var(--font-pixel);">{{ formatCurrency(settleTotalReceivable) }}</strong>。
-                  </p>
+                  <div><span>孜保原始支出</span><strong>{{ formatCurrency(settleZibaoOriginal) }}</strong></div>
+                  <div><span>個人負擔</span><strong>{{ formatCurrency(settleZibaoPersonal) }}</strong></div>
+                  <div><span>保代墊應收</span><strong>{{ formatCurrency(settleZiReceivable) }}</strong></div>
+                  <div class="settlement-total"><span>本次應向孜收</span><strong>{{ formatCurrency(settleTotalReceivable) }}</strong></div>
                 </template>
-                <p v-else style="margin: 0; color: var(--ink-light); text-align: center; font-size: 13px;">
-                  此期間沒有需要結算的孜保支出或孜代墊
+                <p v-else class="settlement-empty">
+                  此期間沒有需要結算的孜保支出或保代墊
                 </p>
               </div>
 
               <div class="modal-actions">
                 <button class="btn primary" @click="confirmZibaoSettlement" type="button" :disabled="unsettledSettlementEntries.length === 0 || isSettling">
-                  {{ isSettling ? '結算中...' : '確認祓除' }}
+                  {{ isSettling ? '結算中...' : '確認結算' }}
                 </button>
                 <button class="btn" @click="closeSettleModal" type="button" :disabled="isSettling">取消</button>
               </div>
@@ -325,31 +313,29 @@ import ExpenseEditModal from '~/components/ExpenseEditModal.vue'
 import IconEdit from '~/components/icons/IconEdit.vue'
 import IconTrash from '~/components/icons/IconTrash.vue'
 import IconX from '~/components/icons/IconX.vue'
-import IconBank from '~/components/icons/IconBank.vue'
 import IconTarget from '~/components/icons/IconTarget.vue'
 import { useExpenseFilters } from '~/composables/useExpenseFilters'
 import { useToast } from '~/composables/useToast'
 import { isTransferEntry, formatCurrency, formatDate, toISODate, startOfWeek, vibrate } from '~/utils'
-
-const props = defineProps<{
-  loading?: boolean
-}>()
+import { allocateHalfShares, visibleSelectionIds } from '~/utils/expenseLogic'
 
 const authStore = useAuthStore()
 const { user } = storeToRefs(authStore)
+const { signInWithGoogle } = authStore
 
 const accountsStore = useAccountsStore()
 const { accounts } = storeToRefs(accountsStore)
 
 const expensesStore = useExpensesStore()
-const { entries } = storeToRefs(expensesStore)
-const { deleteEntry, updateEntry } = expensesStore
+const { entries, loading } = storeToRefs(expensesStore)
+const { deleteEntries, settleEntries } = expensesStore
 
 const { success, danger } = useToast()
 
 const editingId = ref<string | null>(null)
 const editingEntry = computed(() => entries.value.find(e => e.id === editingId.value) || null)
 const bulkModalOpen = ref(false)
+const filtersExpanded = ref(false)
 const selectedIds = ref<Set<string>>(new Set())
 const sortKey = ref<'date' | 'amount' | 'account_id' | 'note' | 'sub_type' | 'category'>('date')
 const sortOrder = ref<'asc' | 'desc'>('desc')
@@ -357,6 +343,7 @@ const {
   searchQuery,
   filterType,
   filterCategory,
+  filterSettlement,
   startDate,
   endDate,
   resetFilters,
@@ -382,6 +369,29 @@ const categoryLabel = (category?: string | null) => {
   return EXPENSE_CATEGORIES.find(c => c.value === category)?.label || category
 }
 
+const collapseTransferEntries = (list: ExpenseEntry[]) => {
+  const seenGroups = new Set<string>()
+  return list.reduce<ExpenseEntry[]>((result, entry) => {
+    if (!isTransferEntry(entry) || !entry.transfer_group_id) {
+      result.push(entry)
+      return result
+    }
+    if (seenGroups.has(entry.transfer_group_id)) return result
+    seenGroups.add(entry.transfer_group_id)
+    const pair = entries.value.filter(candidate => candidate.transfer_group_id === entry.transfer_group_id)
+    const outgoing = pair.find(candidate => candidate.amount > 0) ?? entry
+    const incoming = pair.find(candidate => candidate.amount < 0)
+    result.push({
+      ...outgoing,
+      amount: Math.abs(outgoing.amount),
+      note: incoming
+        ? `${accountLabel(outgoing.account_id)} → ${accountLabel(incoming.account_id)}`
+        : outgoing.note,
+    })
+    return result
+  }, [])
+}
+
 const filteredEntries = computed(() => {
   let list = [...entries.value]
 
@@ -400,6 +410,15 @@ const filteredEntries = computed(() => {
     list = list.filter((entry) => (entry.category ?? '') === filterCategory.value)
   }
 
+  if (filterSettlement.value === 'unsettled') {
+    list = list.filter(entry =>
+      (entry.sub_type === 'zibao' || entry.sub_type === 'zi') &&
+      entry.amount > 0 &&
+      !entry.settled_at &&
+      !isTransferEntry(entry)
+    )
+  }
+
   if (startDate.value) list = list.filter((entry) => entry.date >= startDate.value)
   if (endDate.value) list = list.filter((entry) => entry.date <= endDate.value)
 
@@ -410,16 +429,19 @@ const filteredEntries = computed(() => {
     const account = accountLabel(entry.account_id).toLowerCase()
     const date = formatDate(entry.date).toLowerCase()
     const note = (entry.note || '').toLowerCase()
-    return account.includes(keyword) || date.includes(keyword) || note.includes(keyword)
+    const amount = String(Math.abs(entry.amount))
+    const category = categoryLabel(entry.category).toLowerCase()
+    const type = typeLabel(entry).toLowerCase()
+    return account.includes(keyword) || date.includes(keyword) || note.includes(keyword) || amount.includes(keyword) || category.includes(keyword) || type.includes(keyword)
   })
 })
 
 const sortedEntries = computed(() => {
-  const list = [...filteredEntries.value]
+  const list = collapseTransferEntries(filteredEntries.value)
   return list.sort((a, b) => {
     const asc = sortOrder.value === 'asc'
     let comparison = 0
-    if (sortKey.value === 'date') comparison = a.date.localeCompare(b.date)
+    if (sortKey.value === 'date') comparison = a.date.localeCompare(b.date) || a.createdAt - b.createdAt
     else if (sortKey.value === 'amount') comparison = a.amount - b.amount
     else if (sortKey.value === 'account_id') comparison = accountLabel(a.account_id).localeCompare(accountLabel(b.account_id))
     else if (sortKey.value === 'note') comparison = (a.note || '').localeCompare(b.note || '')
@@ -429,13 +451,50 @@ const sortedEntries = computed(() => {
   })
 })
 
+const totalTransactionCount = computed(() => collapseTransferEntries(entries.value).length)
+
+const quickRange = computed<'week' | 'month' | null>(() => {
+  const today = new Date()
+  const weekStart = startOfWeek(today)
+  const weekEnd = new Date(weekStart)
+  weekEnd.setDate(weekEnd.getDate() + 6)
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1)
+  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0)
+  if (startDate.value === toISODate(weekStart) && endDate.value === toISODate(weekEnd)) return 'week'
+  if (startDate.value === toISODate(monthStart) && endDate.value === toISODate(monthEnd)) return 'month'
+  return null
+})
+
+const setQuickRange = (range: 'week' | 'month') => {
+  if (quickRange.value === range) {
+    startDate.value = ''
+    endDate.value = ''
+    return
+  }
+  const today = new Date()
+  const start = range === 'week' ? startOfWeek(today) : new Date(today.getFullYear(), today.getMonth(), 1)
+  const end = range === 'week' ? new Date(start) : new Date(today.getFullYear(), today.getMonth() + 1, 0)
+  if (range === 'week') end.setDate(end.getDate() + 6)
+  startDate.value = toISODate(start)
+  endDate.value = toISODate(end)
+}
+
+const toggleTypeFilter = (type: 'zibao' | 'zi') => {
+  filterType.value = filterType.value === type ? 'all' : type
+}
+
+const toggleUnsettled = () => {
+  filterSettlement.value = filterSettlement.value === 'unsettled' ? 'all' : 'unsettled'
+}
+
 const getSortArrow = (key: string) => {
   if (sortKey.value !== key) return ''
   return sortOrder.value === 'desc' ? '↓' : '↑'
 }
 
-const selectedCount = computed(() => selectedIds.value.size)
-const allSelected = computed(() => entries.value.length > 0 && selectedIds.value.size === entries.value.length)
+const visibleIds = computed(() => visibleSelectionIds(sortedEntries.value))
+const selectedCount = computed(() => [...selectedIds.value].filter(id => visibleIds.value.has(id)).length)
+const allSelected = computed(() => sortedEntries.value.length > 0 && selectedCount.value === sortedEntries.value.length)
 
 const startEdit = (entry: ExpenseEntry) => {
   editingId.value = entry.id
@@ -461,7 +520,9 @@ const toggleSelect = (id: string) => {
 const isSelected = (id: string) => selectedIds.value.has(id)
 
 const toggleSelectAll = () => {
-  selectedIds.value = allSelected.value ? new Set() : new Set(entries.value.map(e => e.id))
+  const next = new Set(selectedIds.value)
+  visibleIds.value.forEach(id => allSelected.value ? next.delete(id) : next.add(id))
+  selectedIds.value = next
 }
 
 watch(entries, (list) => {
@@ -469,6 +530,11 @@ watch(entries, (list) => {
   const next = new Set<string>()
   selectedIds.value.forEach(id => { if (ids.has(id)) next.add(id) })
   selectedIds.value = next
+})
+
+watch(sortedEntries, (list) => {
+  const allowed = new Set(list.map(entry => entry.id))
+  selectedIds.value = new Set([...selectedIds.value].filter(id => allowed.has(id)))
 })
 
 const toggleSort = (key: 'date' | 'amount' | 'account_id' | 'note' | 'sub_type' | 'category') => {
@@ -481,12 +547,17 @@ const toggleSort = (key: 'date' | 'amount' | 'account_id' | 'note' | 'sub_type' 
 
 const openBulkDelete = () => { if (selectedCount.value) bulkModalOpen.value = true }
 const closeBulkDelete = () => bulkModalOpen.value = false
+const { dialogRef: bulkDialogRef } = useDialogAccessibility(bulkModalOpen, closeBulkDelete)
 
 const confirmBulkDelete = async () => {
-  const targets = Array.from(selectedIds.value)
-  for (const id of targets) await deleteEntry(id)
+  const targets = Array.from(selectedIds.value).filter(id => visibleIds.value.has(id))
+  const result = await deleteEntries(targets)
+  if (!result.ok) {
+    danger(`刪除失敗：${result.error || '請稍後再試'}`)
+    return
+  }
   vibrate([40, 30, 40])
-  success(`成功刪除 ${targets.length} 筆紀錄`)
+  success(result.syncStatus === 'pending' ? `已在本機刪除 ${targets.length} 筆，等待同步` : `成功刪除 ${targets.length} 筆紀錄`)
   selectedIds.value = new Set()
   bulkModalOpen.value = false
 }
@@ -499,8 +570,8 @@ const accountLabel = (accountId?: string | null) => {
 const zibaoSettleModalOpen = ref(false)
 const settleStartDate = ref('')
 const settleEndDate = ref('')
+const settlementDate = ref(toISODate(new Date()))
 const isSettling = ref(false)
-const isExorcising = ref(false)
 
 const openSettleModal = () => {
   const today = new Date()
@@ -509,10 +580,12 @@ const openSettleModal = () => {
   weekEnd.setDate(weekEnd.getDate() + 6)
   settleStartDate.value = toISODate(weekStart)
   settleEndDate.value = toISODate(weekEnd)
+  settlementDate.value = toISODate(today)
   zibaoSettleModalOpen.value = true
 }
 
 const closeSettleModal = () => { if (!isSettling.value) zibaoSettleModalOpen.value = false }
+const { dialogRef: settlementDialogRef } = useDialogAccessibility(zibaoSettleModalOpen, closeSettleModal)
 
 const unsettledZibaoEntries = computed(() => {
   if (!settleStartDate.value || !settleEndDate.value) return []
@@ -521,6 +594,7 @@ const unsettledZibaoEntries = computed(() => {
            e.date <= settleEndDate.value && 
            e.sub_type === 'zibao' && 
            e.amount > 0 &&
+           !e.settled_at &&
            !(e.note?.includes('[已結算]')) &&
            !isTransferEntry(e)
   })
@@ -533,6 +607,7 @@ const unsettledZiEntries = computed(() => {
            e.date <= settleEndDate.value &&
            e.sub_type === 'zi' &&
            e.amount > 0 &&
+           !e.settled_at &&
            !(e.note?.includes('[已結算]')) &&
            !isTransferEntry(e)
   })
@@ -540,33 +615,25 @@ const unsettledZiEntries = computed(() => {
 
 const unsettledSettlementEntries = computed(() => [...unsettledZibaoEntries.value, ...unsettledZiEntries.value])
 const settleZibaoOriginal = computed(() => unsettledZibaoEntries.value.reduce((sum, e) => sum + e.amount, 0))
-const settleZibaoPersonal = computed(() => unsettledZibaoEntries.value.reduce((sum, e) => sum + Math.round(e.amount / 2), 0))
+const settleZibaoShares = computed(() => allocateHalfShares(unsettledZibaoEntries.value))
+const settleZibaoPersonal = computed(() => settleZibaoOriginal.value - [...settleZibaoShares.value.values()].reduce((sum, amount) => sum + amount, 0))
 const settleZiReceivable = computed(() => unsettledZiEntries.value.reduce((sum, e) => sum + e.amount, 0))
-const settleTotalReceivable = computed(() => unsettledZibaoEntries.value.reduce((sum, e) => sum + Math.round(e.amount / 2), 0) + settleZiReceivable.value)
+const settleTotalReceivable = computed(() => [...settleZibaoShares.value.values()].reduce((sum, amount) => sum + amount, 0) + settleZiReceivable.value)
 
 const confirmZibaoSettlement = async () => {
   const targets = [...unsettledSettlementEntries.value]
   if (targets.length === 0) return
   isSettling.value = true
-  isExorcising.value = true
   vibrate([30, 50, 30])
-  await new Promise(resolve => setTimeout(resolve, 700))
-  isExorcising.value = false
   try {
-    for (const entry of targets) {
-      const isZi = entry.sub_type === 'zi'
-      const newAmount = isZi ? 0 : Math.round(entry.amount / 2)
-      const settledTag = isZi ? `[已結算，原價: $${entry.amount}，孜應收: $${entry.amount}]` : `[已結算，原價: $${entry.amount}，孜保平分: $${newAmount}]`
-      await updateEntry({
-        ...entry,
-        amount: newAmount,
-        sub_type: 'general',
-        note: entry.note ? `${entry.note} ${settledTag}` : settledTag
-      })
+    const result = await settleEntries(targets, settlementDate.value)
+    if (!result.ok) {
+      danger(`結算失敗：${result.error || '請稍後再試'}`)
+      return
     }
     zibaoSettleModalOpen.value = false
     vibrate([20, 10, 20])
-    success(`成功祓除 ${targets.length} 筆孜保咒靈`)
+    success(result.syncStatus === 'pending' ? `已在本機結算 ${targets.length} 筆，等待同步` : `成功結算 ${targets.length} 筆紀錄`)
   } catch (err) {
     danger(`結算發生錯誤：${(err as Error).message}`)
   } finally {
@@ -840,22 +907,63 @@ defineExpose({ openBulkDelete, openSettleModal })
 
 .list-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
-  align-items: center;
+  align-items: stretch;
   padding: 0 8px;
 }
 
-.search-box {
-  flex: 2 1 200px;
+.toolbar-primary {
+  display: flex;
+  gap: 8px;
 }
 
-.filter-select {
-  flex: 1 1 100px;
+.quick-filters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.quick-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.quick-filters button {
+  min-height: 34px;
+  flex: none;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  color: var(--ink-light);
+  font-family: var(--font-pixel);
+  font-size: 11px;
+}
+
+.quick-filters button.active {
+  border-color: var(--primary-light);
+  background: rgba(147, 51, 234, 0.22);
+  color: var(--ink);
 }
 
 .search-box {
+  flex: 1;
   min-width: 0;
+}
+
+.filter-toggle {
+  min-width: 76px;
+  position: relative;
+}
+
+.active-filter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  box-shadow: 0 0 8px var(--primary);
+  margin-left: 6px;
 }
 
 .search-box input,
@@ -879,21 +987,34 @@ defineExpose({ openBulkDelete, openSettleModal })
 }
 
 .result-count {
-  grid-column: 1 / -1;
   color: var(--ink-light);
   font-size: 12px;
   padding-left: 2px;
 }
 
+.filter-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+}
+
 .filter-dates {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.02);
-  padding: 8px;
-  border-radius: 0;
-  border: 1px dashed var(--border);
+  grid-column: 1 / -1;
+}
+
+.filter-dates label {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-light);
+  font-size: 11px;
 }
 
 .date-input {
@@ -909,14 +1030,117 @@ defineExpose({ openBulkDelete, openSettleModal })
 }
 
 .reset-btn {
-  height: 34px;
-  width: 34px;
-  padding: 0;
+  min-height: 38px;
+  width: max-content;
+  padding: 0 12px;
   border-radius: 0;
   flex: none;
   background: var(--bg-paper);
   border: 1px solid var(--border);
   color: var(--ink-light);
+}
+
+.account-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--warning);
+  color: var(--ink-light);
+  font-size: 13px;
+}
+
+.settlement-date-field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+  color: var(--ink-light);
+  font-size: 13px;
+}
+
+.settlement-description {
+  margin: 0 0 16px;
+  color: var(--ink-light);
+  font-size: 13px;
+}
+
+.settlement-period {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.settlement-period label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--ink-light);
+  font-size: 11px;
+}
+
+.settlement-preview {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.settlement-preview > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-light);
+  font-size: 13px;
+}
+
+.settlement-preview strong {
+  color: var(--ink);
+  font-family: var(--font-pixel);
+}
+
+.settlement-preview .settlement-total {
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.settlement-total strong {
+  color: var(--primary-light);
+  font-size: 18px;
+}
+
+.settlement-empty {
+  margin: 0;
+  color: var(--ink-light);
+  text-align: center;
+  font-size: 13px;
+}
+
+.settled-badge {
+  flex: none;
+  padding: 2px 5px;
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  color: var(--cursed-cyan);
+  font-family: var(--font-pixel);
+  font-size: 9px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .reset-btn:hover {
@@ -959,7 +1183,7 @@ defineExpose({ openBulkDelete, openSettleModal })
   align-items: center;
   gap: 8px;
   padding: 14px 12px;
-  background: var(--bg-paper);
+  background: var(--surface-strong);
   border: 1px solid var(--border);
   border-radius: 0;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
@@ -1066,20 +1290,28 @@ defineExpose({ openBulkDelete, openSettleModal })
 
 @media (max-width: 480px) {
   .list-toolbar {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 4px;
     padding: 0;
     margin-bottom: 8px;
   }
-  .search-box { flex: 1.5; min-width: 0; }
-  .filter-select { flex: 1; min-width: 0; font-size: 11px !important; }
 
   .search-box input,
   .filter-select {
     height: 38px;
     font-size: 12px;
     padding: 0 10px;
+  }
+
+  .filter-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-dates {
+    grid-column: 1;
+  }
+
+  .account-notice {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .result-count {
@@ -1113,12 +1345,10 @@ defineExpose({ openBulkDelete, openSettleModal })
 
 @media (min-width: 768px) {
   .list-toolbar {
-    grid-template-columns: minmax(220px, 360px) 100px 100px auto;
-    justify-content: space-between;
+    padding: 0;
   }
 
   .result-count {
-    grid-column: auto;
     text-align: right;
     padding-left: 0;
     font-size: 11px;
@@ -1128,7 +1358,7 @@ defineExpose({ openBulkDelete, openSettleModal })
     gap: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--bg-paper);
+    background: var(--surface-strong);
     box-shadow: var(--shadow-sm);
     overflow-x: auto;
     width: 100%;
@@ -1203,7 +1433,7 @@ defineExpose({ openBulkDelete, openSettleModal })
     border-radius: 0;
     clip-path: none;
     margin: 0;
-    background: var(--bg-paper);
+    background: var(--surface-strong);
     transition: background 0.1s;
     font-size: 14px;
     color: var(--ink);

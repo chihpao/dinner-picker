@@ -10,12 +10,11 @@
       </div>
     </div>
   </div>
-  <NuxtLink v-else-if="restaurant" :to="restaurant.orderUrl" target="_blank" rel="noopener" class="card restaurant-card">
+  <NuxtLink v-else-if="restaurant" :to="restaurant.orderUrl" target="_blank" rel="noopener" class="card restaurant-card" :aria-label="`前往 ${restaurant.name} 訂購頁面`">
     <div class="card-body">
       <div class="card-icon">{{ getIcon(restaurant.name) }}</div>
       <div class="card-info">
         <h3 class="name">{{ restaurant.name }}</h3>
-        <span class="grade-tag" :class="gradeClass">{{ gradeLabel }}</span>
       </div>
       <div class="card-action">
         <div class="order-btn-circle" title="前往訂購">
@@ -31,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Restaurant } from '~/composables/useRestaurants'
+import type { Restaurant } from '~/stores/restaurants'
 import AppSkeleton from './AppSkeleton.vue'
 
 const props = defineProps<{
@@ -45,25 +44,9 @@ const getIcon = (name: string) => {
   const drinkIcons = ['🥤', '🧋', '🍵', '☕', '🍹', '🥛']
   const pool = props.isDrink ? drinkIcons : foodIcons
   const hash = name.split('').reduce((acc, char, idx) => acc + char.charCodeAt(0) * (idx + 1), 0)
-  return pool[hash % pool.length]
+  return pool[hash % pool.length] ?? pool[0] ?? '🍽️'
 }
 
-const gradeMap = [
-  { class: 'grade-4', label: '4級呪霊' },
-  { class: 'grade-3', label: '3級呪霊' },
-  { class: 'grade-2', label: '2級呪霊' },
-  { class: 'grade-1', label: '1級呪霊' },
-  { class: 'grade-special', label: '特級呪霊' },
-]
-
-const gradeIndex = computed(() => {
-  if (!props.restaurant) return 0
-  const hash = props.restaurant.name.split('').reduce((acc, char, idx) => acc + char.charCodeAt(0) * (idx + 1), 0)
-  return hash % 5
-})
-
-const gradeClass = computed(() => `grade-tag--${gradeMap[gradeIndex.value].class}`)
-const gradeLabel = computed(() => gradeMap[gradeIndex.value].label)
 </script>
 
 <style scoped>
@@ -107,30 +90,6 @@ const gradeLabel = computed(() => gradeMap[gradeIndex.value].label)
   overflow: hidden;
   text-overflow: ellipsis;
   letter-spacing: -0.02em;
-}
-
-.grade-tag {
-  display: inline-block;
-  font-family: var(--font-pixel);
-  font-size: 9px;
-  padding: 1px 5px;
-  border: 1px solid currentColor;
-  letter-spacing: 0.05em;
-  border-radius: 0;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%);
-}
-
-.grade-tag--grade-4 { color: var(--grade-4); opacity: 0.6; }
-.grade-tag--grade-3 { color: var(--grade-3); opacity: 0.7; }
-.grade-tag--grade-2 { color: var(--grade-2); opacity: 0.8; }
-.grade-tag--grade-1 { color: var(--grade-1); opacity: 0.85; }
-.grade-tag--grade-special {
-  color: #fff;
-  border-color: transparent;
-  background: var(--grade-special-grad);
-  background-size: 200% 100%;
-  animation: gradeShimmer 2.5s linear infinite;
-  text-shadow: 0 0 4px rgba(239, 68, 68, 0.6);
 }
 
 .order-btn-circle {

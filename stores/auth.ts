@@ -56,7 +56,11 @@ export const useAuthStore = defineStore('auth', () => {
     const code = url.searchParams.get('code')
 
     if (code) {
-      await supa.auth.exchangeCodeForSession(code)
+      try {
+        await supa.auth.exchangeCodeForSession(code)
+      } catch (err) {
+        console.warn('exchangeCodeForSession error (may be already handled by detectSessionInUrl):', err)
+      }
       url.searchParams.delete('code')
       url.searchParams.delete('state')
       window.history.replaceState({}, document.title, url.toString())

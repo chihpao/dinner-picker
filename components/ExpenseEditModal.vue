@@ -282,6 +282,14 @@ const setYesterday = () => {
   border-color: var(--border-focus);
   box-shadow: 0 0 0 2px rgba(147, 51, 234, 0.2);
 }
+.input-label select option {
+  background-color: #1a1025;
+  color: #f0e6ff;
+}
+.input-label select option:checked {
+  background-color: #4c1d95;
+  color: #ffffff;
+}
 .type-toggle {
   display: flex;
   gap: 8px;

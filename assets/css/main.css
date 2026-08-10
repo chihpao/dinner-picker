@@ -366,6 +366,21 @@ body::after {
   border-color: var(--primary);
 }
 
+/* ── High-contrast option dropdown ──────────────────────────────────
+   Browser/OS renders <option> natively; explicitly set bg+color
+   to ensure readable contrast on all platforms (Windows/macOS/mobile).
+   #1a1025 background + #f0e6ff text = WCAG AA contrast > 9:1.
+──────────────────────────────────────────────────────────────────── */
+select option {
+  background-color: #1a1025;
+  color: #f0e6ff;
+}
+
+select option:checked {
+  background-color: #4c1d95;
+  color: #ffffff;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,

@@ -193,6 +193,15 @@ useHead({
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.2);
 }
+.account-form select option {
+  background-color: #1a1025;
+  color: #f0e6ff;
+}
+.account-form select option:checked {
+  background-color: #4c1d95;
+  color: #ffffff;
+}
+
 
 .form-actions {
   display: grid;

@@ -689,6 +689,15 @@ const saveEdit = async (id: string) => {
 }
 .form-select { appearance: none; }
 
+.form-select option {
+  background-color: #1a1025;
+  color: #f0e6ff;
+}
+.form-select option:checked {
+  background-color: #4c1d95;
+  color: #ffffff;
+}
+
 .amount-input-wrapper {
   position: relative;
 }

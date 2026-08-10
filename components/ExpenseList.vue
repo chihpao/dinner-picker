@@ -985,6 +985,15 @@ defineExpose({ openBulkDelete, openSettleModal })
   border-color: var(--primary);
   box-shadow: 0 0 0 2px rgba(147, 51, 234, 0.2);
 }
+.filter-select option {
+  background-color: #1a1025;
+  color: #f0e6ff;
+}
+.filter-select option:checked {
+  background-color: #4c1d95;
+  color: #ffffff;
+}
+
 
 .result-count {
   color: var(--ink-light);

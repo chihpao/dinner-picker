@@ -8,6 +8,7 @@ export interface ExpenseLogicEntry {
   category?: string | null
   settled_at?: string | null
   settled_amount?: number | null
+  settlement_group_id?: string | null
 }
 
 export const isTransferLike = (entry: Pick<ExpenseLogicEntry, 'sub_type' | 'note'>) => {
@@ -58,6 +59,19 @@ export const calculatePersonalSpend = <T extends ExpenseLogicEntry>(entries: T[]
   }, 0)
 }
 
+export const calculatePersonalSpendInRange = <T extends ExpenseLogicEntry>(entries: T[], startDate: string, endDate: string) => {
+  return calculatePersonalSpend(entries.filter(entry => entry.date >= startDate && entry.date <= endDate))
+}
+
+export const calculateCategoryPersonalSpend = <T extends ExpenseLogicEntry>(entries: T[], startDate: string, endDate: string) => {
+  const inRange = entries.filter(entry => entry.date >= startDate && entry.date <= endDate)
+  const categories = new Set(inRange.map(entry => entry.category ?? 'uncategorized'))
+  return [...categories].map(category => ({
+    category,
+    amount: calculatePersonalSpend(inRange.filter(entry => (entry.category ?? 'uncategorized') === category)),
+  })).filter(item => item.amount > 0).sort((a, b) => b.amount - a.amount)
+}
+
 export const visibleSelectionIds = <T extends { id: string }>(visibleEntries: T[]) => {
   return new Set(visibleEntries.map(entry => entry.id))
 }
@@ -99,4 +113,25 @@ export const calculateZibaoSettlementStatus = (entries: ExpenseLogicEntry[]) => 
     unsettledReceivable: zibaoReceivable + ziReceivable,
     settledAmount,
   }
+}
+
+export const applySettlementUndo = <T extends ExpenseLogicEntry>(entries: T[], groupId: string) => {
+  return entries.reduce<T[]>((result, entry) => {
+    if (entry.settlement_group_id !== groupId) {
+      result.push(entry)
+      return result
+    }
+    if (entry.amount < 0 && entry.sub_type === 'general') return result
+    if (entry.amount > 0 && (entry.sub_type === 'zibao' || entry.sub_type === 'zi')) {
+      result.push({
+        ...entry,
+        settlement_group_id: null,
+        settled_at: null,
+        settled_amount: null,
+      })
+      return result
+    }
+    result.push(entry)
+    return result
+  }, [])
 }

@@ -1,47 +1,47 @@
 # 待補圖片清單
 
-## 側邊欄角色圖（Phase J-2）
+更新日期：2026-08-10。這份文件只追蹤素材替換，不代表已核准更換現有視覺。
 
-目前 `components/AppSidebar.vue` 的 `routeCharacterMap` 使用 Yuta 佔位圖：
-```ts
-const routeCharacterMap: Record<string, string> = {
-  '/': `${base}/01Yuta.webp`,
-  '/total/entry': `${base}/02Yuta.webp`,
-  '/total': `${base}/01Yuta.webp`,
-  '/total/accounts': `${base}/02Yuta.webp`,
-}
-```
+## 側邊欄角色圖
 
-### 需要的圖片
+`components/AppSidebar.vue` 的 `routeCharacterMap` 目前重複使用兩張 Yuta WebP：
 
-| 路由 | 建議檔名 | 角色 |
+| 路由 | 現有素材 | 建議替換檔名 |
 |---|---|---|
-| `/` 首頁 | `char-home.webp` | 待替換 |
-| `/total/entry` 記帳 | `char-entry.webp` | 待替換 |
-| `/total` 總覽 | `char-total.webp` | 待替換 |
-| `/total/accounts` 帳戶 | `char-accounts.webp` | 待替換 |
+| `/` | `01Yuta.webp` | `char-home.webp` |
+| `/total/entry` | `02Yuta.webp` | `char-entry.webp` |
+| `/total` | `01Yuta.webp` | `char-total.webp` |
+| `/total/accounts` | `02Yuta.webp` | `char-accounts.webp` |
 
-### 規格
+建議規格：
 
-- 格式：WebP（透明背景）
-- 尺寸：寬 240px × 高 400–600px（直向立繪）
-- 放置位置：`public/` 目錄下
-- 風格：單人角色立繪，下半身可被裁切（mask 漸層淡出）
+- WebP 透明背景。
+- 約 240px 寬、400–600px 高的直向單人立繪。
+- 主體置中偏下，允許底部被漸層裁切。
+- 四張角色在色彩、光源與線條密度上保持一致。
+- 放在 `public/`，檔名不要有空白。
 
-### 替換步驟
+替換時同步檢查：
 
-1. 把圖片放進 `public/`
-2. 更新 `AppSidebar.vue` 的 `routeCharacterMap`，把 `01Yuta.webp` / `02Yuta.webp` 換成新檔名
-3. 完成
+- 240px 展開側欄不裁掉臉部與主要識別特徵。
+- 72px 收合側欄不顯示角色圖。
+- 日間／夜間的 veil 不會讓角色完全不可見。
+- GitHub Pages `/dinner-picker/` base path 下可正常載入。
 
----
+## 行動裝置背景圖
 
-## 行動裝置背景圖（可選）
-
-目前 `app.vue` 的 `.jjk-bg-layer` 使用 `portrait01.jpg` ~ `portrait03.jpg` 作為隨機背景（opacity 0.15，mix-blend-mode: luminosity）。
+`app.vue` 目前在 mounted 後從 `portrait01.jpg`、`portrait02.jpg`、`portrait03.jpg` 中隨機選一張，僅在 `<=720px` 顯示，搭配低 opacity 與 luminosity blend。
 
 若要替換：
-- 格式：JPG
-- 尺寸：1920×1080（橫向風景）
-- 放置位置：`public/`
-- 更新 `app.vue` 的 `bgImages` 陣列
+
+- 使用相同的 `portrait01.jpg`～`portrait03.jpg` 檔名可避免改程式。
+- 建議提供直向手機構圖，而不是舊文件所寫的 1920×1080 橫圖。
+- 建議尺寸至少 1080×1920，JPG 或同名可載入格式。
+- 主體不要壓在頂部標題、表單輸入區與底部導覽的高對比文字後方。
+- 三張圖的明暗與對比需接近，避免隨機到某一張時可讀性明顯下降。
+
+## 目前不在素材範圍內
+
+- PWA icon、favicon、apple touch icon 已存在，不需因角色圖替換而一起更動。
+- 餐廳卡片目前以 emoji 呈現，若要改成照片或品牌圖，需另案確認資料來源、授權、載入效能與 fallback。
+- 未經使用者審核，不新增或替換任何可能有著作權疑慮的角色素材。

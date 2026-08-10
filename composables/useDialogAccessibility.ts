@@ -41,7 +41,9 @@ export const useDialogAccessibility = (open: Ref<boolean>, close: () => void) =>
     if (visible) {
       previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
       await nextTick()
-      focusableElements()[0]?.focus() ?? dialogRef.value?.focus()
+      const firstFocusable = focusableElements()[0]
+      if (firstFocusable) firstFocusable.focus()
+      else dialogRef.value?.focus()
     } else {
       previousFocus?.focus()
       previousFocus = null

@@ -65,7 +65,7 @@
             <select v-model="editForm.sub_type">
               <option value="general">一般</option>
               <option value="zibao">孜保平分</option>
-              <option value="zi">孜</option>
+              <option value="zi">保代墊</option>
             </select>
           </label>
           <label class="input-label" v-else-if="isEditingTransfer">

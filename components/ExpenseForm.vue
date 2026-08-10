@@ -210,10 +210,10 @@ const accountsStore = useAccountsStore()
 const { accounts } = storeToRefs(accountsStore)
 
 const expensesStore = useExpensesStore()
-const { summaries } = storeToRefs(expensesStore)
+const { summaries, entries } = storeToRefs(expensesStore)
 const { addEntries } = expensesStore
 
-const { success, danger } = useToast()
+const { success, danger, info } = useToast()
 
 const successAnimRef = ref<InstanceType<typeof AppSuccessAnimation> | null>(null)
 const amountInputRef = ref<HTMLInputElement | null>(null)
@@ -221,6 +221,7 @@ const successAmount = ref(0)
 const successLabel = ref('')
 const submitIntent = ref<'return' | 'continue'>('return')
 const draftRestored = ref(false)
+const repeatAppliedId = ref('')
 
 const onSuccessComplete = () => {
   success(successLabel.value)
@@ -315,6 +316,26 @@ watch(user, () => {
   } catch {
     localStorage.removeItem(draftKey.value)
   }
+}, { immediate: true })
+
+watch([entries, user], ([currentEntries, currentUser]) => {
+  const repeatId = typeof route.query.repeat === 'string' ? route.query.repeat : ''
+  if (!currentUser || !repeatId || repeatAppliedId.value === repeatId) return
+  const source = currentEntries.find(entry => entry.id === repeatId)
+  if (!source || source.sub_type === 'transfer' || source.note.includes('[轉帳]')) return
+  repeatAppliedId.value = repeatId
+  form.date = toISODate(new Date())
+  form.amount = Math.abs(source.amount)
+  form.note = source.note ?? ''
+  form.account_id = source.account_id ?? ''
+  form.type = source.amount < 0 ? 'income' : 'expense'
+  form.sub_type = source.amount < 0 ? 'general' : (source.sub_type === 'zibao' || source.sub_type === 'zi' ? source.sub_type : 'general')
+  form.category = source.amount < 0 ? '' : (source.category ?? '')
+  draftRestored.value = false
+  info('已帶入上一筆內容，日期已改為今天')
+  const nextQuery = { ...route.query }
+  delete nextQuery.repeat
+  router.replace({ query: nextQuery })
 }, { immediate: true })
 
 watch(user, async (currentUser) => {

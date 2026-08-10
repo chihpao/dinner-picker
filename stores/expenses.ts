@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { allocateHalfShares } from '~/utils/expenseLogic'
+import { allocateHalfShares, applySettlementUndo } from '~/utils/expenseLogic'
 import { isTransferEntry } from '~/utils'
 
 export const EXPENSE_CATEGORIES = [
@@ -40,9 +40,10 @@ export interface ExpenseEntry {
 interface PendingExpenseOperation {
   id: string
   user_id: string
-  type: 'upsert' | 'delete'
+  type: 'upsert' | 'delete' | 'undo-settlement'
   entries?: ExpenseEntry[]
   ids?: string[]
+  settlement_group_id?: string
   createdAt: number
 }
 
@@ -116,6 +117,9 @@ export const useExpensesStore = defineStore('expenses', () => {
   })
 
   const applyOperation = (base: ExpenseEntry[], operation: PendingExpenseOperation) => {
+    if (operation.type === 'undo-settlement') {
+      return sortEntries(applySettlementUndo(base, operation.settlement_group_id ?? ''))
+    }
     if (operation.type === 'delete') {
       const deleted = new Set(operation.ids ?? [])
       return base.filter(entry => !deleted.has(entry.id))
@@ -147,6 +151,13 @@ export const useExpensesStore = defineStore('expenses', () => {
 
   const executeRemote = async (operation: PendingExpenseOperation) => {
     if (!auth.user) throw new Error('請先登入')
+    if (operation.type === 'undo-settlement') {
+      const { error } = await supa.rpc('undo_expense_settlement', {
+        p_group_id: operation.settlement_group_id,
+      })
+      if (error) throw error
+      return
+    }
     if (operation.type === 'delete') {
       const ids = operation.ids ?? []
       if (!ids.length) return
@@ -262,13 +273,14 @@ export const useExpensesStore = defineStore('expenses', () => {
 
   const createOperation = (
     type: PendingExpenseOperation['type'],
-    values: { entries?: ExpenseEntry[], ids?: string[] }
+    values: { entries?: ExpenseEntry[], ids?: string[], settlement_group_id?: string }
   ): PendingExpenseOperation => ({
     id: generateUUID(),
     user_id: auth.user!.id,
     type,
     entries: values.entries,
     ids: values.ids,
+    settlement_group_id: values.settlement_group_id,
     createdAt: Date.now(),
   })
 
@@ -279,6 +291,17 @@ export const useExpensesStore = defineStore('expenses', () => {
   }
 
   const addEntry = async (entry: ExpenseEntry) => addEntries([entry])
+
+  const updateEntries = async (updates: ExpenseEntry[]) => {
+    if (!auth.user) return { ok: false, error: '請先登入' } as OperationResult
+    const normalized = updates.flatMap((update) => {
+      const original = entries.value.find(entry => entry.id === update.id)
+      if (!original || isTransferEntry(original)) return []
+      return [{ ...original, ...update, user_id: auth.user!.id }]
+    })
+    if (!normalized.length) return { ok: false, error: '沒有可更新的紀錄' }
+    return commitOperation(createOperation('upsert', { entries: normalized }))
+  }
 
   const transferGroupEntries = (entry: ExpenseEntry) => {
     if (entry.transfer_group_id) {
@@ -370,6 +393,13 @@ export const useExpensesStore = defineStore('expenses', () => {
     return commitOperation(createOperation('upsert', { entries: [...originals, ...reimbursements] }))
   }
 
+  const undoSettlement = async (groupId: string): Promise<OperationResult> => {
+    if (!auth.user) return { ok: false, error: '請先登入' }
+    const originals = entries.value.filter(entry => entry.settlement_group_id === groupId && entry.amount > 0 && (entry.sub_type === 'zibao' || entry.sub_type === 'zi'))
+    if (!originals.length) return { ok: false, error: '找不到這批結算紀錄' }
+    return commitOperation(createOperation('undo-settlement', { settlement_group_id: groupId }))
+  }
+
   const clearAll = async () => {
     if (!auth.user) return { ok: false, error: '請先登入' } as OperationResult
     return commitOperation(createOperation('delete', { ids: entries.value.map(entry => entry.id) }))
@@ -423,10 +453,12 @@ export const useExpensesStore = defineStore('expenses', () => {
     syncPending,
     addEntry,
     addEntries,
+    updateEntries,
     deleteEntry,
     deleteEntries,
     updateEntry,
     settleEntries,
+    undoSettlement,
     clearAll,
   }
 })

@@ -1,245 +1,243 @@
-# AGENTS.MD - Project Context & Working Rules
+# AGENTS.MD - 孜保吃晚餐專案權威指南
 
-> For AI agents: read this file first. Prioritize UI quality and do not break data flow.
+> AI agent 與維護者必須先讀本檔。更新日期：2026-08-10。
 
-## 1. Project Snapshot
-- Name: 孜保吃晚餐 (Dinner Picker + Expense Ledger)
-- Stack: Nuxt 4 (SPA `ssr: false`), Vue 3 Composition API, TailwindCSS, Supabase, `@vite-pwa/nuxt`, Pinia
-- Dev server: `http://localhost:4211`
-- Deployment shape: GitHub Pages base path `/dinner-picker/`
-- Default rule: UI/UX tasks must not change business logic unless explicitly requested
+## 1. 專案定位
 
-## 2. Real Project Structure
-- `pages/`
-  - `index.vue` - 餐廳卡片首頁
-  - `total/index.vue` - 全消費總覽（列表 + 統計 toggle）
-  - `total/entry.vue` - 記帳頁（`ExpenseForm`）
-  - `total/accounts.vue` - 帳戶管理（`AccountPanel`）
-  - `total/add-account.vue` - 新增帳戶
-- `components/`
-  - Layout/Nav: `AppHeader.vue`, `AppSidebar.vue`, `MobileNav.vue`, `PwaInstallPrompt.vue`
-  - Expense domain: `ExpenseForm.vue`, `ExpenseList.vue`, `ExpenseSummary.vue`, `AccountPanel.vue`
-  - Restaurant domain: `RestaurantCard.vue`
-  - Budget: `BudgetPanel.vue`
-  - Icons: `components/icons/*.vue`
-- `stores/`
-  - `auth.ts` - Google OAuth + session state (useAuthStore)
-  - `expenses.ts` - 核心記帳資料流 (useExpensesStore)
-  - `accounts.ts` - 帳戶 CRUD + pending sync (useAccountsStore)
-  - `budget.ts` - 預算設定與進度追蹤 (useBudgetStore)
-  - `restaurants.ts` - 餐廳與隨機推薦 (useRestaurantsStore)
-- `composables/`
-  - `useSupabase.ts` - Supabase client
-  - `useSwipeNavigation.ts` - 手勢切頁
-  - `usePwaInstall.ts`, `usePwaMode.ts` - PWA 安裝與模式
-  - `useToast.ts` - 吐司訊息
-  - `useExpenseFilters.ts` - 記帳篩選邏輯
-- `assets/css/main.css` - design tokens source of truth
-- `plugins/pwa-init.client.ts` - 啟動 PWA install listener
+- 名稱：孜保吃晚餐
+- 產品組合：晚餐／飲料挑選器 + 個人記帳 + 情侶分帳結算
+- 技術：Nuxt 4 SPA、Vue 3 Composition API、Pinia、Supabase、TailwindCSS、Vite PWA
+- 本機開發：`http://localhost:4211/dinner-picker/`
+- 正式部署：GitHub Pages，base path 固定為 `/dinner-picker/`
+- 主要裝置：手機優先，桌面保留側欄與寬版資訊架構
 
-## 3. Routes & Navigation
-- `/` 首頁
-- `/total/entry` 記帳
-- `/total` 全消費總覽
-- `/total/accounts` 帳戶管理
-- `/total/add-account` 新增帳戶
+預設原則：UI/UX 修改不得改變商業規則、資料模型、同步行為或路由；需要改邏輯時必須先說明影響並取得使用者核准。
 
-Mobile bottom nav is fixed 4 items in this order:
-`首頁 -> 記帳 -> 總覽 -> 帳戶`
+## 2. 執行與部署
 
-## 4. Data & Logic Boundaries
-- Do not move business rules into components.
-- Use Pinia stores for all shared data operations.
-- Expense/account sync uses:
-  - local storage cache
-  - pending queue retry
-  - Supabase as remote source
-- Keep logic consolidated in stores to maintain cross-component consistency.
-- If editing auth/supabase logic, treat as high risk and change only when asked.
+```bash
+npm install
+npm run dev
+npm test
+npm run typecheck
+npm run generate
+```
 
-## 5. Design System: Neo-Pixel Refined
-Philosophy: Dieter Rams (order) + Linear (precision) + Pixel art identity.
+- GitHub Actions 使用 Node.js 22。
+- push 到 `main` 後，`.github/workflows/deploy.yml` 執行 `npm run generate`，部署 `.output/public`。
+- `nuxt.config.ts` 設為 `ssr: false`、`nitro.preset: 'github-pages'`。
+- 不要把 `npm run build` 當成 GitHub Pages 的正式驗證；交付前以 `npm run generate` 為準。
+- 資料庫 schema 有變更時，先確認並套用 `supabase/migrations/` 內的 migration，再部署前端。
 
-Use CSS vars from `assets/css/main.css`:
-- Typography:
-  - Heading/number/badge: `--font-pixel` (`DotGothic16`)
-  - Body/input/button: `--font-sans` (`Inter`, `Noto Sans TC`)
-- Colors:
-  - `--bg-body #f7f7f8`
-  - `--bg-paper #ffffff`
-  - `--ink #111827`
-  - `--ink-light #6b7280`
-  - `--border #e2e4e7`
-  - `--primary #4f46e5`
-- Geometry:
-  - `--border-width 1px`
-  - `--radius 12px`, `--radius-sm 8px`
-  - `--shadow-sm`, `--shadow-md`
-  - `--mobile-nav-height 76px`
+## 3. 真實路由與組成
 
-## 6. UI Rules (RWD)
-### `AppHeader.vue`
-- Desktop: hero-like sticky top section.
-- Mobile (`<=720px`): stacked layout; summary content in `bottom` slot.
+| 路由 | 頁面 | 主要組件 | 用途 |
+|---|---|---|---|
+| `/` | `pages/index.vue` | `RestaurantCard`, `RestaurantManager`, `MiniBudget` | 餐廳／飲料清單、收藏／排除管理與隨機推薦 |
+| `/total/entry` | `pages/total/entry.vue` | `ExpenseForm` | 支出、收入與帳戶轉帳 |
+| `/total` | `pages/total/index.vue` | `ExpenseSummary`, `ExpenseInsights`, `BudgetPanel`, `ExpenseList`, `DataExportModal` | 統計、洞察、預算、搜尋、篩選、重複記帳、批次修改／刪除、匯出與結算 |
+| `/total/accounts` | `pages/total/accounts.vue` | `AccountPanel` | 帳戶餘額、編輯與刪除 |
+| `/total/add-account` | `pages/total/add-account.vue` | 表單頁 | 新增銀行、現金或信用卡帳戶 |
 
-### `ExpenseList.vue`
-- Desktop: fixed 7-column list:
-  `[Checkbox] [Date] [Amount] [Type] [Account] [Note] [Actions]`
-- Mobile: single-line compact row per entry:
-  checkbox + compact text + amount + edit.
-- **Deletion Logic**:
-  - Individual deletion is available via the **Delete button inside the Edit Modal**.
-  - Bulk deletion is triggered by selecting entries; a **floating Selection Bar** appears at the bottom with a Delete button (immediate action).
-- Keep checkbox and edit action tappable.
+手機底部導覽固定為四項，順序不可改：`首頁 → 記帳 → 總覽 → 帳戶`。
 
-### `AppToast.vue`
-- Success toasts (e.g., "成功儲存支出") should display for **1 second** (1000ms) to ensure a fast user experience.
-- Toast can be manually dismissed by clicking.
+## 4. 架構與職責
 
-### `ExpenseSummary.vue`
-- Desktop grid cards; mobile single-column stack.
+### 4.1 Pinia stores
 
-### `ExpenseForm.vue`
-- 2-column desktop / 1-column mobile.
-- Input tap targets around 44-48px height.
+- `stores/auth.ts`：Google OAuth、session 初始化、登出清理。
+- `stores/expenses.ts`：記帳 CRUD、轉帳成對操作、孜保結算、摘要、local cache、pending queue、Supabase 同步。
+- `stores/accounts.ts`：帳戶 CRUD、local cache、pending queue、Supabase 同步。
+- `stores/budget.ts`：預算規則 CRUD、個人實際支出進度、local cache、pending queue、Supabase 同步。
+- `stores/restaurants.ts`：讀取內建 JSON、管理裝置上的自訂／收藏／排除清單，並避開最近三次推薦。
 
-### `AccountPanel.vue`
-- Desktop card grid; mobile single column.
-- Edit/delete actions must stay visible on small screens.
+### 4.2 共用邏輯
 
-### `MobileNav.vue`
-- Keep 4 items.
-- Preserve safe-area bottom padding.
+- `utils/index.ts`：日期、金額、UUID、震動、轉帳判斷等共用工具。
+- `utils/expenseLogic.ts`：孜保半額分配、個人支出、期間平均、結算狀態等可測試純函式。
+- `composables/useExpenseFilters.ts`：總覽篩選狀態。
+- `composables/useDialogAccessibility.ts`：modal focus trap、Escape 關閉、焦點還原。
+- `composables/useSwipeNavigation.ts`：四個主路由的手機左右滑動切頁。
+- `composables/useToast.ts`：全域通知；success 預設 1000ms。
+- `composables/usePwaInstall.ts`, `usePwaMode.ts`：PWA 安裝與 standalone 判斷。
+- `composables/useSupabase.ts`：Supabase singleton。此檔屬高風險邊界，未經要求不得改驗證或連線設定。
 
-## 7. Icon Rules
-- Prefer icon-only action buttons over text.
-- New icons must be Vue components under `components/icons/`.
-- Every icon SFC must wrap SVG inside `<template>`.
+### 4.3 全域殼層
 
-## 8. Coding Conventions
-1. Scoped CSS first for layout-heavy changes.
-2. Avoid magic numbers; reuse tokens in `main.css`.
-3. Keep templates clean; move presentation rules to scoped style.
-4. Minimize side effects in pages/components.
-5. Keep existing route paths and nav order stable.
-6. **No comments allowed**: Do not write any comments (e.g., //, /* */, <!-- -->) inside the code files. The code should be self-documenting through clear naming and structure.
+- `layouts/default.vue`：啟動 auth、餐廳、支出、預算載入，組合桌面側欄、手機導覽、toast、同步狀態與 PWA prompt。
+- `AppSyncStatus.vue`：合併支出、帳戶、預算的離線與 pending 狀態，可手動重試。
+- `AppSuccessAnimation.vue`：新增記帳成功回饋。
+- `plugins/pwa-init.client.ts`：註冊 PWA install listener；不要重複建立第二套 listener。
 
-## 9. Fast QA Checklist
-- `/total` list remains compact and tappable on 360px width.
-- `統計` toggle in `/total` does not overflow header on mobile.
-- `/total/entry` form is usable one-handed on narrow screens.
-- `/total/accounts` cards and action buttons remain accessible.
-- Bottom nav still has 4 items with proper safe-area spacing.
-- Desktop sidebar + mobile nav do not appear at the same time.
+## 5. 資料流不可破壞
 
-## 10. Notes for AI Edits
-- This repo may already contain user in-progress changes. Do not revert unrelated modifications.
-- Prefer incremental UI edits over broad rewrites.
-- If a task asks for architecture understanding first, summarize current folders/composables before coding.
+支出、帳戶與預算均採 optimistic local-first 流程：
 
-## 11. 孜保平分（Zibao Split）— 完整邏輯規範
+1. 使用者操作後先更新 Pinia state。
+2. 寫入該使用者範圍的 localStorage cache。
+3. 寫入 pending operation queue。
+4. 嘗試同步 Supabase。
+5. 網路錯誤時保留本機結果與 pending queue；永久錯誤則 rollback。
+6. 重新連線或手動重試時，由 `AppSyncStatus` 觸發各 store 的 `syncPending()`。
 
-> **⚠️ 此章節是「孜保平分」功能的權威文件。修改任何與 `zibao`、`sub_type`、`孜保平分` 相關的程式碼前，必須先讀此章節。**
+規則：
 
-### 11.1 資料模型
+- 共用商業邏輯留在 store 或 `utils/expenseLogic.ts`，不要搬進 component。
+- localStorage 資料必須以 `user_id` 隔離。
+- 登出會清除 `sb-` 與 `dinnerPicker.` 開頭的本機資料。
+- 不得把「PWA 可開啟」誤寫成「所有 Supabase 資料操作完全離線」；實際行為是本機 cache + pending retry。
+- 帳戶刪除後，既有記帳保留並由外鍵 `ON DELETE SET NULL` 轉為未指定帳戶。
+- 餐廳自訂資料使用 `dinnerPicker.directory.v1`，目前只保存在裝置 localStorage，不同步 Supabase。
 
-`ExpenseEntry.sub_type` 欄位只有四種有效值：
+## 6. 記帳與帳戶規則
 
-| 值 | 意義 | 建立場景 |
+- `ExpenseEntry.amount > 0` 代表支出，`amount < 0` 代表收入。
+- 支出類別只有 `food`, `misc`, `entertainment`, `tobacco`, `saving`；新增類別前需同步評估既有資料、篩選與預算。
+- 轉帳建立一正一負兩筆紀錄，共用 `transfer_group_id`；列表視覺上折疊成一筆交易。
+- 轉帳編輯只能改日期與絕對金額，兩筆必須成對更新；刪除也必須成對執行。
+- 帳戶餘額由期初值與所有關聯記帳推導；銀行／現金與信用卡使用不同顯示語意。
+- 新增記帳支援草稿恢復、上次帳戶偏好、快速金額、快速日期與「儲存後再記一筆」。
+- 列表的「再記一次」會帶入原紀錄內容並把日期改為今天；轉帳不提供此動作。
+- 批次修改只處理非轉帳、非結算群組的紀錄，避免破壞成對與稽核關係。
+
+## 7. 孜保平分與保代墊權威規範
+
+### 7.1 `sub_type`
+
+`ExpenseEntry.sub_type` 只有四種合法值：
+
+| 值 | 對外名稱 | 規則 |
 |---|---|---|
-| `'general'` | 一般記帳（預設值） | 新增支出/收入時 |
-| `'zibao'` | 孜保平分 | 使用者在類型下拉選擇「孜保平分」 |
-| `'zi'` | 保代墊 | 使用者在類型下拉選擇「保代墊」 |
-| `'transfer'` | 轉帳 | 轉帳功能自動寫入 |
+| `'general'` | 一般 | null/undefined 一律回退為此值 |
+| `'zibao'` | 孜保平分 | 兩人平分，納入週結算 |
+| `'zi'` | 保代墊 | 使用者先代墊，結算時全額應收 |
+| `'transfer'` | 轉帳 | 系統建立的帳戶移轉紀錄 |
 
-- 當 `sub_type` 為 `null`/`undefined` 時，一律回退為 `'general'`（`entry.sub_type ?? 'general'`）。
-- **不要新增其他 sub_type 值。**
-- 新建立的轉帳兩筆紀錄必須共用 `transfer_group_id`，新增、編輯與刪除必須成對執行。
-- 結算使用 `settlement_group_id`、`settled_at`、`settled_amount` 保存狀態，不以改寫原始金額代表結算。
+- 不得新增第五種值。
+- 對使用者可見的文案統一使用「保代墊」，內部 schema 保持 `'zi'`。
+- 收入固定使用 `'general'`；轉帳固定使用 `'transfer'`。
 
-### 11.2 轉帳判斷函式 `isTransferEntry()`
+### 7.2 轉帳判斷
 
-```ts
-const isTransferEntry = (entry: { sub_type?: string, note?: string | null }) => {
-  if (entry.sub_type === 'transfer') return true
-  return Boolean(entry.note && entry.note.includes('[轉帳]'))  // 向下相容舊紀錄
-}
+唯一判斷語意：`sub_type === 'transfer'`，或舊資料的 `note` 包含 `[轉帳]`。所有檔案必須共用 `utils/index.ts` 的 `isTransferEntry()` 或保持完全相同的向下相容邏輯。
+
+`'zibao'` 與 `'zi'` 絕對不是轉帳。
+
+### 7.3 表單與列表
+
+- subtype 選項只在支出且非轉帳時顯示：一般／孜保平分／保代墊。
+- 轉帳模式不顯示 subtype，永遠寫入 `'transfer'`。
+- 收入不顯示 subtype，寫入 `'general'`。
+- reset 後 subtype 回到 `'general'`。
+- 類型判斷優先順序：轉帳 → 孜保 → 保代墊 → 一般。
+- 篩選孜保：`entry.sub_type === 'zibao' && !isTransferEntry(entry)`。
+- 篩選保代墊：`entry.sub_type === 'zi' && !isTransferEntry(entry)`。
+- 已結算紀錄保留原始 subtype 與金額，只顯示結算狀態。
+
+### 7.4 統計與結算
+
+- 一般現金流摘要可看週／月／年，先排除所有轉帳。
+- 孜保模式強制鎖定週，不得增加月或年。
+- 孜保原始支出全部加總後除以 2 並四捨五入，不是逐筆任意四捨五入，也不是除以天數。
+- 奇數餘額依日期、建立時間、id 的固定順序分配，確保結果可重現。
+- 個人預算支出：一般支出全額 + 孜保個人分攤；保代墊與轉帳不算個人消費。
+- 未結算應收：孜保平分後的另一半 + 保代墊全額。
+- 結算不得改寫原始支出金額、日期、帳戶或 subtype。
+- 結算在原始支出寫入 `settlement_group_id`, `settled_at`, `settled_amount`，並在實際收款日新增負數的一般收入。
+- 原始紀錄與新增收入共用 `settlement_group_id`，同批次寫入。
+- 撤銷結算必須使用 `undo_expense_settlement()` RPC，在單一資料庫交易內刪除結算收入並還原原始紀錄。
+
+## 8. UI 與 RWD 規範
+
+### 8.1 現行設計系統
+
+現行主題是深色「Jujutsu / MAPPA cursed-energy」視覺，不是舊版淺色 Neo-Pixel：
+
+- 背景：`--bg-body #05020A`
+- 表面：紫色透明 `--bg-paper`
+- 文字：`--ink #FFFFFF`, `--ink-light #A19BB5`
+- 主色：`--primary #9333EA`, `--primary-light #C084FC`
+- 輔色：cyan、blue、red、warning
+- 字型：標題／數字用 `--font-pixel`，內文與控制項用 `--font-sans`
+- 幾何：直角或小圓角、細邊框、紫色 glow；所有 token 以 `assets/css/main.css` 為準
+
+不要在文件或新元件重新引入舊的白底、12px 大圓角、`#4f46e5` 主色規格。
+
+### 8.2 斷點與導覽
+
+- 主要斷點：`<=720px` 手機；`>=721px` 桌面。
+- 手機顯示固定底部四項導覽並保留 safe-area padding。
+- 桌面顯示 240px 可收合側欄，收合後 72px；不得同時顯示手機導覽。
+- 360px 寬不得出現頁面水平捲動。
+- 控制項與 icon action 要有可辨識的 accessible name；點擊區域維持可觸控。
+
+### 8.3 核心元件
+
+- `ExpenseList.vue` 桌面為 8 欄：勾選、日期、金額、類型、類別、帳戶、備註、動作。
+- 手機列表壓成單列摘要，保留勾選、日期、類型、類別、結算狀態、備註、金額與編輯入口。
+- 單筆刪除放在編輯 modal；批次刪除由浮動 selection bar 進入確認 modal。
+- `ExpenseForm.vue` 桌面雙欄語意、手機單欄；主要 input 高度約 44–48px。
+- `ExpenseSummary.vue` 桌面三卡，手機單欄。
+- `AccountPanel.vue` 桌面卡片網格，手機單欄；編輯與刪除永遠可見。
+- modal 必須使用 `useDialogAccessibility` 維持 focus trap、Escape 與焦點還原。
+
+## 9. Icon、程式與編輯規範
+
+1. action 優先使用 icon button，圖示放在 `components/icons/`。
+2. 每個 icon SFC 的 SVG 必須包在 `<template>`。
+3. layout-heavy 修改優先使用 scoped CSS；共用 token 才放 `assets/css/main.css`。
+4. 避免 magic number；先找現有 CSS variable。
+5. 保持 route path、底部導覽順序、Supabase table 與 localStorage key 穩定。
+6. 不新增 `//`、`/* */`、`<!-- -->` 程式註解；既有註解可在修改相鄰程式時移除或改成自我說明命名。
+7. 保留使用者未提交的變更，不得回復無關檔案。
+8. UI 修正採最小影響面，不做無關的全檔重寫。
+9. 刪除功能時，要一併移除 UI、排序／計算、資料載入與殘留文案。
+
+### 9.1 強制文件同步
+
+- **每次修改都要更新相關的 Markdown 文件，這是交付必要條件，不是選用步驟。**
+- 修改程式、UI、商業規則、設定、依賴、migration、部署流程、素材或測試時，必須在同一個工作中同步更新受影響的 `README.md`、`AGENTS.MD`、`Skill.MD`、`TODO-IMAGES.md` 或其他相關 `.md`。
+- `AGENTS.MD` 是每次任務必讀的權威入口；若新規則需要長期約束後續 agent，必須寫入本檔。
+- `README.md` 負責使用者可見功能、安裝、資料庫與部署方式；`Skill.MD` 負責維護流程；`TODO-IMAGES.md` 負責素材待辦與規格。
+- 交付前要用實際程式核對文件，不能只更新程式不更新說明，也不能留下描述已不存在功能的過期文件。
+- 若檢查後認定某一份核心文件不需要內容變更，交付結果仍要明確寫出「已檢查、無需更新」及原因。
+
+## 10. 變更核准界線
+
+- 掃描、診斷、文件更新可以直接進行。
+- 創意功能、資料模型變更、新依賴、新服務、資料庫 migration 與既有商業邏輯修改，必須先提出方案並取得使用者明確核准。
+- 提案要包含：解決的問題、實際操作流程、影響檔案／資料、工作量、風險、驗收方式。
+- 未核准的 idea 不得先做 UI、schema、PoC 或「順手改善」。
+
+## 11. QA 最低標準
+
+交付程式變更前至少執行：
+
+```bash
+npm test
+npm run typecheck
+npm run generate
 ```
 
-- 此函式存在於 `utils/index.ts`（推薦）、`stores/expenses.ts` 和 `ExpenseList.vue` 等處，**邏輯必須一致**。
-- `sub_type === 'zibao'` 和 `sub_type === 'zi'` **不是**轉帳。
+並依改動範圍人工檢查：
 
-### 11.3 ExpenseForm.vue — 新增記帳
+- `/` 餐廳／飲料切換、隨機推薦、外部訂購連結。
+- `/total/entry` 支出／收入／轉帳切換、草稿、快速輸入、連續記帳。
+- `/total` 統計／預算切換、搜尋、快速篩選、排序、編輯、批次刪除、孜保結算。
+- `/total/accounts` 銀行／現金／信用卡語意、刪除影響提示、未指定帳戶。
+- 360px 無水平溢出，底部導覽不遮住最後內容。
+- 721px 上方只有桌面側欄，手機導覽隱藏。
+- modal 可用 Escape 關閉、Tab 不離開、關閉後焦點還原。
+- 離線操作出現等待同步狀態，恢復連線後能重試。
 
-- 類型下拉（`一般` / `孜保平分` / `孜`）**僅在支出且非轉帳模式下顯示**（`form.type === 'expense'`）。
-- 轉帳模式固定寫入 `sub_type: 'transfer'`，不顯示此下拉。
-- 提交後 `resetForm()` 將 `sub_type` 重置為 `'general'`。
+若某項無法驗證，交付時必須明確說明，不得用推測冒充已驗證。
 
-### 11.4 ExpenseList.vue — 列表顯示與篩選
+文件同步檢查與程式驗證同等必要；相關 Markdown 尚未更新時，不得宣告工作完成。
 
-**類型徽章**（判斷優先順序：轉帳 > 孜保 > 孜 > 一般）：
-- `type-general`：灰底灰字，文字「一般」
-- `type-zibao`：淺紫底紫字（`var(--primary)`），文字「孜保」
-- `type-zi`：淺紅底紅字，文字「孜」
-- `type-transfer`：淺藍底藍字，文字「轉帳」
+## 12. 已知現況與技術債
 
-**篩選邏輯**：
-- 選「孜保」篩選時：`entry.sub_type === 'zibao' && !isTransferEntry(entry)`
-- 選「孜」篩選時：`entry.sub_type === 'zi' && !isTransferEntry(entry)`
-
-**編輯表單規則**：
-- 轉帳紀錄的 sub_type **不可修改**，顯示為唯讀「轉帳」。
-- 只有「支出」類型且非轉帳時，才能選擇「一般 / 孜保平分 / 孜」。
-- 收入類型時，不顯示 sub_type 選單。
-- 儲存時：轉帳紀錄永遠保持 `sub_type: 'transfer'`。
-
-### 11.5 ExpenseSummary.vue — 統計摘要
-
-**資料來源**（`stores/expenses.ts`）：
-```ts
-const zibaoSummaries = computed(() => calculateSummaries((e) => e.sub_type === 'zibao'))
-```
-- `calculateSummaries` 內部先排除所有轉帳紀錄，再套用 filter。
-
-**孜保模式行為**：
-
-| 行為 | 說明 |
-|---|---|
-| 時間維度鎖定 | 強制 `viewMode = 'week'`，禁用月/年切換 |
-| 第一張卡片 | 顯示本週孜保原始支出 |
-| 第二張卡片 | 顯示未結算應收，包含孜保平分的一半與保代墊全額 |
-| 第三張卡片 | 顯示本週已結算金額，來源為原始紀錄的 `settled_amount` |
-| 提示文字 | 說明孜保各半、保代墊全額與原始支出保留原則 |
-| 視覺 | `.highlight` 樣式：淺紫邊框 `#c7c6f7` + 漸層背景，金額文字紫色 |
-
-**孜模式行為**：
-
-| 行為 | 說明 |
-|---|---|
-| 記帳語意 | 使用者先幫女朋友出的支出 |
-| 統計摘要 | 不納入孜保平均，只作為一般支出進入總覽，直到結算 |
-| 結算 | 原始金額與 `sub_type` 保持不變，寫入結算欄位，並在實際收款日新增一筆一般收入 |
-| 應收預覽 | 結算 modal 需把孜保平分的一半加上保代墊全額，顯示為本次應向女朋友收 |
-
-**結算共通規則**：
-- 原始支出不可因結算而改寫，避免歷史月份、預算與帳戶現金流被事後改變。
-- 孜保應收先加總全部符合範圍的孜保金額後除以 2 並四捨五入，再以固定順序分配奇數餘額。
-- 結算收入日期使用實際收款日期，帳戶沿用原始支出的帳戶。
-- 原始紀錄與新增收入共用 `settlement_group_id`，同批次原子寫入。
-
-### 11.6 Supabase 同步
-
-所有讀寫 Supabase 時都帶上 `sub_type`，null 回退為 `'general'`。
-資料表：`total_expenses`，欄位：`sub_type`（text）。
-
-### 11.7 不可違反的規則
-
-1. `sub_type` 只有四種值：`'general'`、`'zibao'`、`'zi'`、`'transfer'`，不要新增。
-2. 轉帳紀錄永遠是 `sub_type: 'transfer'`，不可改為其他值。
-3. 孜保平均是**除以 2**（兩人平分），不是除以天數。
-4. 孜保模式只看**週**，不可擴展到月或年。
-5. 統計計算順序：排除轉帳 → 再篩選孜保，順序不可反。
-6. 類型下拉只在支出（非轉帳）時顯示。
-7. 編輯轉帳紀錄時 sub_type、方向、帳戶與備註是唯讀的，日期與金額必須成對更新。
-8. `isTransferEntry()` 在所有檔案中邏輯必須一致。
-9. 結算不得改寫原始支出金額，必須新增實際收款日的結算收入。
+- 自動測試目前覆蓋核心結算／洞察純函式與 CSV 匯出，尚未涵蓋 store sync、元件互動與完整 E2E。
+- `useSupabase.ts` 目前直接包含 project URL 與 anon key；這不是 secret key，但未來若要多環境部署應另案改為 runtime config。
+- `public/profile.json` 與 `utils/index.ts` 的 `haversine()` 是已移除距離功能的殘留，未取得清理核准前不要擅自刪除。
+- `TODO-IMAGES.md` 記錄側欄角色圖與手機背景素材的待替換項目。
+- `vue-router` 需維持與 Nuxt 相容的 v5；降回 v4 會讓 typecheck 出現 Volar route block plugin 警告。

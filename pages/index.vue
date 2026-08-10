@@ -28,10 +28,13 @@
       <AppEmptyState v-else-if="errorMessage" title="餐廳資料載入失敗" :message="errorMessage">
         <button class="btn primary" type="button" @click="fetchRestaurants">重新載入</button>
       </AppEmptyState>
-      <AppEmptyState v-else-if="!processedItems.length" title="目前沒有店家" message="請稍後再試或更新餐廳清單。" />
+      <AppEmptyState v-else-if="!processedItems.length" title="目前沒有店家" message="可以恢復已排除的店家，或新增自己的清單。">
+        <button class="btn primary" type="button" @click="managerOpen = true">管理清單</button>
+      </AppEmptyState>
       <div v-else class="home-content">
         <section class="decision-panel">
           <button class="btn primary pick-button" type="button" @click="pickRecommendation">幫我選一家</button>
+          <button class="btn manage-button" type="button" @click="managerOpen = true">管理清單</button>
         </section>
 
         <section v-if="recommendation" class="recommendation" aria-live="polite">
@@ -52,12 +55,14 @@
               :key="item.id"
               :restaurant="item"
               :is-drink="activeTab === 'drinks'"
+              :favorite="isFavorite(item.id)"
             />
           </div>
         </section>
         <MiniBudget />
       </div>
     </main>
+    <RestaurantManager v-model:open="managerOpen" />
   </div>
 </template>
 
@@ -73,7 +78,8 @@ useHead({
 
 const store = useRestaurantsStore()
 const { processedItems, isLoading, activeTab, errorMessage, recommendation } = storeToRefs(store)
-const { fetchRestaurants, pickRecommendation } = store
+const { fetchRestaurants, pickRecommendation, isFavorite } = store
+const managerOpen = ref(false)
 </script>
 
 <style scoped>
@@ -121,7 +127,7 @@ const { fetchRestaurants, pickRecommendation } = store
 .decision-panel {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: stretch;
   gap: 12px;
   padding: 12px;
   border: 1px solid var(--border);
@@ -130,6 +136,15 @@ const { fetchRestaurants, pickRecommendation } = store
 
 .pick-button {
   min-height: 42px;
+  flex: 1;
+}
+
+.manage-button {
+  min-height: 42px;
+  min-width: 128px;
+  border-color: var(--primary-light);
+  background: rgba(147, 51, 234, 0.16);
+  color: var(--primary-light);
 }
 
 .recommendation {
@@ -210,6 +225,11 @@ const { fetchRestaurants, pickRecommendation } = store
 
   .pick-button {
     width: 100%;
+  }
+
+  .manage-button {
+    width: 100%;
+    min-width: 0;
   }
 
   .recommendation-actions {

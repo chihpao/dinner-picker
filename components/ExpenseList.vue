@@ -23,7 +23,7 @@
           <option value="expense">支出</option>
           <option value="income">收入</option>
           <option value="zibao">孜保</option>
-          <option value="zi">孜</option>
+          <option value="zi">保代墊</option>
           <option value="transfer">轉帳</option>
         </select>
         <select v-model="filterCategory" class="filter-select filter-category" aria-label="支出類別">
@@ -204,6 +204,9 @@
             </div>
             
             <div class="cell actions-cell text-center">
+              <button v-if="!isTransferEntry(entry)" class="icon-btn" @click="repeatEntry(entry)" type="button" title="再記一次" :aria-label="`再次記錄 ${formatDate(entry.date)} ${formatCurrency(Math.abs(entry.amount))}`">
+                <IconRepeat />
+              </button>
               <button class="icon-btn" @click="startEdit(entry)" type="button" title="編輯" :aria-label="`編輯 ${formatDate(entry.date)} ${formatCurrency(Math.abs(entry.amount))} 紀錄`">
                 <IconEdit />
               </button>
@@ -226,6 +229,41 @@
               <div class="modal-actions">
                 <button class="btn danger" @click="confirmBulkDelete" type="button">是，刪除</button>
                 <button class="btn" @click="closeBulkDelete" type="button">否，取消</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </transition>
+
+      <transition name="fade">
+        <div v-if="bulkEditModalOpen" class="bottom-sheet-overlay" @click.self="closeBulkEdit" role="dialog" aria-modal="true" aria-labelledby="bulk-edit-title">
+          <div ref="bulkEditDialogRef" class="bottom-sheet" tabindex="-1">
+            <div class="bottom-sheet-handle"></div>
+            <div class="modal-header">
+              <h3 id="bulk-edit-title">批次修改</h3>
+            </div>
+            <div class="modal-content">
+              <p>可修改 {{ bulkEditableEntries.length }} 筆一般紀錄。</p>
+              <p v-if="bulkSkippedCount" class="bulk-edit-note">另有 {{ bulkSkippedCount }} 筆轉帳或已結算紀錄會保持不變。</p>
+              <label class="bulk-edit-field">
+                <span>帳戶</span>
+                <select v-model="bulkEditForm.account_id" class="input">
+                  <option value="__unchanged__">保持原帳戶</option>
+                  <option value="__unassigned__">改為未指定</option>
+                  <option v-for="account in accounts" :key="account.id" :value="account.id">{{ account.name }}</option>
+                </select>
+              </label>
+              <label class="bulk-edit-field">
+                <span>支出類別</span>
+                <select v-model="bulkEditForm.category" class="input">
+                  <option value="__unchanged__">保持原類別</option>
+                  <option value="__clear__">清除類別</option>
+                  <option v-for="category in EXPENSE_CATEGORIES" :key="category.value" :value="category.value">{{ category.label }}</option>
+                </select>
+              </label>
+              <div class="modal-actions">
+                <button class="btn primary" type="button" :disabled="!canSubmitBulkEdit || bulkEditing" @click="confirmBulkEdit">{{ bulkEditing ? '更新中...' : '套用修改' }}</button>
+                <button class="btn" type="button" :disabled="bulkEditing" @click="closeBulkEdit">取消</button>
               </div>
             </div>
           </div>
@@ -272,6 +310,23 @@
                 </button>
                 <button class="btn" @click="closeSettleModal" type="button" :disabled="isSettling">取消</button>
               </div>
+
+              <section class="settlement-history" aria-labelledby="settlement-history-title">
+                <h4 id="settlement-history-title">結算歷史</h4>
+                <p v-if="!settlementGroups.length" class="settlement-empty">尚無結算紀錄</p>
+                <article v-for="group in settlementGroups" :key="group.id" class="settlement-history-card">
+                  <div>
+                    <strong>{{ formatCurrency(group.amount) }}</strong>
+                    <span>{{ group.count }} 筆｜收款日 {{ group.receivedDate }}</span>
+                    <small>{{ group.settledLabel }}</small>
+                  </div>
+                  <div v-if="undoCandidateId === group.id" class="undo-confirm">
+                    <button class="btn btn-sm danger" type="button" :disabled="undoingGroupId === group.id" @click="confirmUndoSettlement(group.id)">{{ undoingGroupId === group.id ? '撤銷中...' : '確認撤銷' }}</button>
+                    <button class="btn btn-sm" type="button" :disabled="Boolean(undoingGroupId)" @click="undoCandidateId = ''">取消</button>
+                  </div>
+                  <button v-else class="btn btn-sm" type="button" :disabled="Boolean(undoingGroupId)" @click="undoCandidateId = group.id">撤銷</button>
+                </article>
+              </section>
             </div>
           </div>
         </div>
@@ -294,6 +349,10 @@
           </div>
           <div class="selection-actions">
             <button class="selection-btn cancel" @click="selectedIds = new Set()" type="button">取消</button>
+            <button class="selection-btn edit" @click="openBulkEdit" type="button">
+              <IconBatchEdit />
+              <span>修改</span>
+            </button>
             <button class="selection-btn delete" @click="openBulkDelete" type="button">
               <IconTrash />
               <span>刪除</span>
@@ -314,6 +373,8 @@ import IconEdit from '~/components/icons/IconEdit.vue'
 import IconTrash from '~/components/icons/IconTrash.vue'
 import IconX from '~/components/icons/IconX.vue'
 import IconTarget from '~/components/icons/IconTarget.vue'
+import IconRepeat from '~/components/icons/IconRepeat.vue'
+import IconBatchEdit from '~/components/icons/IconBatchEdit.vue'
 import { useExpenseFilters } from '~/composables/useExpenseFilters'
 import { useToast } from '~/composables/useToast'
 import { isTransferEntry, formatCurrency, formatDate, toISODate, startOfWeek, vibrate } from '~/utils'
@@ -328,13 +389,15 @@ const { accounts } = storeToRefs(accountsStore)
 
 const expensesStore = useExpensesStore()
 const { entries, loading } = storeToRefs(expensesStore)
-const { deleteEntries, settleEntries } = expensesStore
+const { deleteEntries, updateEntries, settleEntries, undoSettlement } = expensesStore
 
 const { success, danger } = useToast()
+const router = useRouter()
 
 const editingId = ref<string | null>(null)
 const editingEntry = computed(() => entries.value.find(e => e.id === editingId.value) || null)
 const bulkModalOpen = ref(false)
+const bulkEditModalOpen = ref(false)
 const filtersExpanded = ref(false)
 const selectedIds = ref<Set<string>>(new Set())
 const sortKey = ref<'date' | 'amount' | 'account_id' | 'note' | 'sub_type' | 'category'>('date')
@@ -360,7 +423,7 @@ const typeClass = (entry: ExpenseEntry) => {
 const typeLabel = (entry: ExpenseEntry) => {
   if (isTransferEntry(entry)) return '轉帳'
   if (entry.sub_type === 'zibao') return '孜保'
-  if (entry.sub_type === 'zi') return '孜'
+  if (entry.sub_type === 'zi') return '保代墊'
   return '一般'
 }
 
@@ -500,6 +563,11 @@ const startEdit = (entry: ExpenseEntry) => {
   editingId.value = entry.id
 }
 
+const repeatEntry = (entry: ExpenseEntry) => {
+  if (isTransferEntry(entry)) return
+  router.push({ path: '/total/entry', query: { from: '/total', repeat: entry.id } })
+}
+
 const cancelEdit = () => editingId.value = null
 
 const onEntryDeleted = (id: string) => {
@@ -562,6 +630,56 @@ const confirmBulkDelete = async () => {
   bulkModalOpen.value = false
 }
 
+const bulkEditForm = reactive({
+  account_id: '__unchanged__',
+  category: '__unchanged__',
+})
+const bulkEditing = ref(false)
+const bulkEditableEntries = computed(() => [...selectedIds.value]
+  .filter(id => visibleIds.value.has(id))
+  .map(id => entries.value.find(entry => entry.id === id))
+  .filter((entry): entry is ExpenseEntry => Boolean(entry && !isTransferEntry(entry) && !entry.settlement_group_id)))
+const bulkSkippedCount = computed(() => selectedCount.value - bulkEditableEntries.value.length)
+const canSubmitBulkEdit = computed(() => bulkEditableEntries.value.length > 0 && (bulkEditForm.account_id !== '__unchanged__' || bulkEditForm.category !== '__unchanged__'))
+
+const openBulkEdit = () => {
+  if (!selectedCount.value) return
+  bulkEditForm.account_id = '__unchanged__'
+  bulkEditForm.category = '__unchanged__'
+  bulkEditModalOpen.value = true
+}
+
+const closeBulkEdit = () => {
+  if (!bulkEditing.value) bulkEditModalOpen.value = false
+}
+const { dialogRef: bulkEditDialogRef } = useDialogAccessibility(bulkEditModalOpen, closeBulkEdit)
+
+const confirmBulkEdit = async () => {
+  if (!canSubmitBulkEdit.value || bulkEditing.value) return
+  bulkEditing.value = true
+  try {
+    const updates = bulkEditableEntries.value.map(entry => ({
+      ...entry,
+      account_id: bulkEditForm.account_id === '__unchanged__'
+        ? entry.account_id
+        : bulkEditForm.account_id === '__unassigned__' ? null : bulkEditForm.account_id,
+      category: entry.amount < 0 || bulkEditForm.category === '__unchanged__'
+        ? entry.category
+        : bulkEditForm.category === '__clear__' ? null : bulkEditForm.category,
+    }))
+    const result = await updateEntries(updates)
+    if (!result.ok) {
+      danger(`批次修改失敗：${result.error || '請稍後再試'}`)
+      return
+    }
+    success(result.syncStatus === 'pending' ? `已在本機更新 ${updates.length} 筆，等待同步` : `成功更新 ${updates.length} 筆紀錄`)
+    selectedIds.value = new Set()
+    bulkEditModalOpen.value = false
+  } finally {
+    bulkEditing.value = false
+  }
+}
+
 const accountLabel = (accountId?: string | null) => {
   if (!accountId) return '未指定'
   return accounts.value.find(a => a.id === accountId)?.name || '未指定'
@@ -572,6 +690,8 @@ const settleStartDate = ref('')
 const settleEndDate = ref('')
 const settlementDate = ref(toISODate(new Date()))
 const isSettling = ref(false)
+const undoCandidateId = ref('')
+const undoingGroupId = ref('')
 
 const openSettleModal = () => {
   const today = new Date()
@@ -620,6 +740,46 @@ const settleZibaoPersonal = computed(() => settleZibaoOriginal.value - [...settl
 const settleZiReceivable = computed(() => unsettledZiEntries.value.reduce((sum, e) => sum + e.amount, 0))
 const settleTotalReceivable = computed(() => [...settleZibaoShares.value.values()].reduce((sum, amount) => sum + amount, 0) + settleZiReceivable.value)
 
+const settlementGroups = computed(() => {
+  const groups = new Map<string, ExpenseEntry[]>()
+  entries.value.forEach((entry) => {
+    if (!entry.settlement_group_id || !entry.settled_at) return
+    const group = groups.get(entry.settlement_group_id) ?? []
+    group.push(entry)
+    groups.set(entry.settlement_group_id, group)
+  })
+  return [...groups.entries()].flatMap(([id, groupEntries]) => {
+    const originals = groupEntries.filter(entry => entry.amount > 0 && (entry.sub_type === 'zibao' || entry.sub_type === 'zi'))
+    if (!originals.length) return []
+    const reimbursement = groupEntries.find(entry => entry.amount < 0 && entry.sub_type === 'general')
+    const settledAt = originals[0]?.settled_at ?? ''
+    return [{
+      id,
+      amount: originals.reduce((sum, entry) => sum + (entry.settled_amount ?? 0), 0),
+      count: originals.length,
+      receivedDate: reimbursement?.date ?? '未知',
+      settledAt,
+      settledLabel: settledAt ? new Date(settledAt).toLocaleString('zh-TW') : '',
+    }]
+  }).sort((a, b) => b.settledAt.localeCompare(a.settledAt))
+})
+
+const confirmUndoSettlement = async (groupId: string) => {
+  if (undoingGroupId.value) return
+  undoingGroupId.value = groupId
+  try {
+    const result = await undoSettlement(groupId)
+    if (!result.ok) {
+      danger(`撤銷失敗：${result.error || '請稍後再試'}`)
+      return
+    }
+    undoCandidateId.value = ''
+    success(result.syncStatus === 'pending' ? '已在本機撤銷結算，等待同步' : '結算已撤銷')
+  } finally {
+    undoingGroupId.value = ''
+  }
+}
+
 const confirmZibaoSettlement = async () => {
   const targets = [...unsettledSettlementEntries.value]
   if (targets.length === 0) return
@@ -653,6 +813,7 @@ const toggleExpand = (id: string) => {
 
 watch(editingId, (v) => { if (v) vibrate(10) })
 watch(bulkModalOpen, (v) => { if (v) vibrate(10) })
+watch(bulkEditModalOpen, (v) => { if (v) vibrate(10) })
 watch(zibaoSettleModalOpen, (v) => { if (v) vibrate(10) })
 
 defineExpose({ openBulkDelete, openSettleModal })
@@ -985,6 +1146,7 @@ defineExpose({ openBulkDelete, openSettleModal })
   border-color: var(--primary);
   box-shadow: 0 0 0 2px rgba(147, 51, 234, 0.2);
 }
+
 .filter-select option {
   background-color: #1a1025;
   color: #f0e6ff;
@@ -1140,6 +1302,64 @@ defineExpose({ openBulkDelete, openSettleModal })
   font-size: 9px;
 }
 
+.bulk-edit-field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--ink-light);
+  font-size: 12px;
+}
+
+.bulk-edit-note {
+  color: var(--warning);
+  font-size: 12px;
+}
+
+.settlement-history {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.settlement-history h4 {
+  margin: 0 0 4px;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+}
+
+.settlement-history-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+}
+
+.settlement-history-card > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.settlement-history-card strong {
+  color: var(--primary-light);
+  font-family: var(--font-pixel);
+}
+
+.settlement-history-card span,
+.settlement-history-card small {
+  color: var(--ink-light);
+  font-size: 11px;
+}
+
+.undo-confirm {
+  display: flex;
+  gap: 6px;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1188,7 +1408,7 @@ defineExpose({ openBulkDelete, openSettleModal })
 
 .entry-card {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) minmax(min-content, auto) 36px;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(min-content, auto) 76px;
   align-items: center;
   gap: 8px;
   padding: 14px 12px;
@@ -1329,7 +1549,7 @@ defineExpose({ openBulkDelete, openSettleModal })
 
   .entry-card {
     display: grid;
-    grid-template-columns: 24px minmax(0, 1fr) auto 44px;
+    grid-template-columns: 24px minmax(0, 1fr) auto 76px;
     padding: 10px 12px;
     gap: 8px;
     align-items: center;
@@ -1376,7 +1596,7 @@ defineExpose({ openBulkDelete, openSettleModal })
   .expense-list-header, 
   .entry-card {
     display: grid;
-    grid-template-columns: 38px minmax(64px, 0.9fr) minmax(68px, 0.9fr) minmax(48px, 0.6fr) minmax(48px, 0.6fr) minmax(60px, 0.9fr) minmax(96px, 1.8fr) 44px;
+    grid-template-columns: 38px minmax(64px, 0.9fr) minmax(68px, 0.9fr) minmax(48px, 0.6fr) minmax(48px, 0.6fr) minmax(60px, 0.9fr) minmax(96px, 1.8fr) 76px;
     align-items: center;
     padding: 0 12px;
     gap: 6px;
@@ -1613,6 +1833,15 @@ defineExpose({ openBulkDelete, openSettleModal })
 .selection-btn.delete {
   background: var(--danger);
   box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+}
+
+.selection-btn.edit {
+  border: 1px solid var(--primary-light);
+  color: var(--primary-light);
+}
+
+.selection-btn.edit:hover {
+  background: rgba(147, 51, 234, 0.18);
 }
 
 .selection-btn.delete:hover {

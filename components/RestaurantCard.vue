@@ -12,7 +12,10 @@
   </div>
   <NuxtLink v-else-if="restaurant" :to="restaurant.orderUrl" target="_blank" rel="noopener" class="card restaurant-card" :aria-label="`前往 ${restaurant.name} 訂購頁面`">
     <div class="card-body">
-      <div class="card-icon">{{ getIcon(restaurant.name) }}</div>
+      <div class="card-icon">
+        {{ getIcon(restaurant.name) }}
+        <span v-if="favorite" class="favorite-mark" aria-label="已收藏">★</span>
+      </div>
       <div class="card-info">
         <h3 class="name">{{ restaurant.name }}</h3>
       </div>
@@ -37,6 +40,7 @@ const props = defineProps<{
   restaurant?: Restaurant
   loading?: boolean
   isDrink?: boolean
+  favorite?: boolean
 }>()
 
 const getIcon = (name: string) => {
@@ -75,6 +79,20 @@ const getIcon = (name: string) => {
   justify-content: center;
   flex-shrink: 0;
   border: 1px solid var(--border);
+}
+
+.favorite-mark {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #facc15;
+  background: var(--surface-strong);
+  color: #facc15;
+  font-size: 11px;
 }
 
 .card-info {

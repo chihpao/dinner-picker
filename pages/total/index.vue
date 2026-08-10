@@ -26,6 +26,10 @@
         </button>
       </div>
       <div class="overview-actions">
+        <button class="btn btn-sm overview-tool" type="button" aria-label="匯出記帳資料" @click="dataExportOpen = true">
+          <IconDownload class="w-4 h-4" />
+          <span>匯出</span>
+        </button>
         <button
           class="btn btn-sm overview-tool"
           @click="expenseListRef?.openSettleModal()"
@@ -43,13 +47,17 @@
     </div>
 
     <section v-if="auth.user" class="dashboard-panel">
-      <ExpenseSummary v-show="activePanel === 'summary'" :is-open="true" />
+      <template v-if="activePanel === 'summary'">
+        <ExpenseSummary :is-open="true" />
+        <ExpenseInsights />
+      </template>
       <BudgetPanel v-show="activePanel === 'budget'" :is-open="true" />
     </section>
 
     <main class="expense-main">
       <ExpenseList ref="expenseListRef" />
     </main>
+    <DataExportModal v-model:open="dataExportOpen" />
   </div>
 </template>
 
@@ -58,11 +66,13 @@ import IconChartLine from '~/components/icons/IconChartLine.vue'
 import IconTarget from '~/components/icons/IconTarget.vue'
 import IconPlus from '~/components/icons/IconPlus.vue'
 import IconSettle from '~/components/icons/IconSettle.vue'
+import IconDownload from '~/components/icons/IconDownload.vue'
 
 const auth = useAuthStore()
 const accounts = useAccountsStore()
 const expenseListRef = ref<any>(null)
 const activePanel = ref<'summary' | 'budget'>('summary')
+const dataExportOpen = ref(false)
 const PANEL_PREF_KEY = 'dinnerPicker.total.activePanel.v2'
 
 onMounted(() => {
@@ -153,7 +163,14 @@ watch(() => auth.user, () => {
   .overview-tabs,
   .overview-actions {
     display: grid;
+  }
+
+  .overview-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overview-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .overview-tool {

@@ -1,50 +1,137 @@
-# 孜保吃晚餐 (Dinner Picker & Expense Ledger)
+# 孜保吃晚餐
 
-這是一個結合了「晚餐挑選」與「記帳」功能的個人化 Web App。專為情侶或小家庭設計，特別包含「孜保平分」功能。
+「孜保吃晚餐」是一個手機優先的個人 Web App，把晚餐／飲料挑選、日常記帳、預算管理、帳戶餘額與情侶分帳結算放在同一個 PWA。
 
-## 主要功能
+## 現有功能
 
-- 🍱 **餐廳挑選**：快速瀏覽附近餐廳，協助決定晚餐。
-- 💰 **消費記帳**：
-  - 一般支出、收入紀錄。
-  - **孜保平分**：專屬標籤，自動計算兩人平分後的負擔額。
-  - **轉帳功能**：支援不同帳戶間的資金移動。
-- 📊 **消費統計**：週、月、年視圖，快速掌握財務狀況。
-- 🏦 **帳戶管理**：追蹤多個錢包、銀行帳戶餘額。
-- 📱 **PWA 支援**：可安裝至手機桌面，離線可用，手勢切換頁面。
+### 晚餐與飲料
 
-## 技術棧
+- 從本機 JSON 清單顯示店家與訂購連結。
+- 在餐廳／飲料之間切換。
+- 「幫我選一家」隨機推薦，連續抽選時會優先避開上一家。
+- 可新增自訂店家、收藏、暫時排除與恢復；隨機推薦會避開最近三次抽中的項目。
+- 自訂清單目前保存在此裝置，不會同步到其他裝置。
 
-- **框架**: Nuxt 4 (SPA)
-- **前端**: Vue 3, TailwindCSS
-- **後端/資料庫**: Supabase
-- **離線支援**: Vite PWA Plugin, LocalStorage Cache with Pending Sync
+### 記帳
 
-## 開發
+- 支出、收入與帳戶間轉帳。
+- 快速金額、今天／昨天／前天、備註與支出類別。
+- 自動記住上次帳戶與未完成草稿。
+- 支援「儲存」及「儲存後再記一筆」。
+- 從交易列表選擇「再記一次」，會帶入內容並把日期改為今天。
+- 轉帳以成對紀錄保存，列表折疊成一筆，編輯與刪除會成對處理。
+
+### 孜保平分與保代墊
+
+- 孜保平分：兩人共同支出，依總額平分。
+- 保代墊：使用者先支付，結算時全額列為應收。
+- 結算不改寫原始支出；系統保留原紀錄，並在實際收款日新增一般收入。
+- 可查看結算批次歷史並撤銷整批結算。
+- 孜保摘要固定為週視圖，顯示原始支出、未結算應收與已結算金額。
+
+### 總覽、預算與帳戶
+
+- 週／月／年支出、收入、淨現金流與截至目前平均。
+- 搜尋、日期、類型、類別、未結算快速篩選與欄位排序。
+- 單筆編輯／刪除與多筆選取刪除。
+- 批次變更帳戶或支出類別，並自動跳過轉帳與已結算紀錄。
+- 本月同期變化、最大支出類別與最吃緊預算洞察。
+- 可下載完整 JSON 備份或 Excel／Google Sheets 可讀的交易 CSV。
+- 自訂期間與類別預算，顯示剩餘、超支、百分比與每日可花金額。
+- 銀行、現金、信用卡帳戶及未指定帳戶統計。
+
+### PWA 與同步
+
+- 可安裝至手機主畫面，支援 PWA shortcuts。
+- 支出、帳戶與預算使用 Pinia + localStorage cache + pending queue。
+- 離線或網路中斷時先保留本機操作，恢復連線後可重新同步 Supabase。
+- Google OAuth 登入；各使用者的本機資料以 `user_id` 隔離。
+
+## 技術架構
+
+- Nuxt 4、Vue 3、TypeScript、Pinia
+- TailwindCSS + scoped CSS + `assets/css/main.css` design tokens
+- Supabase Auth / Database
+- `@vite-pwa/nuxt`
+- Vitest
+- GitHub Pages / GitHub Actions
+
+本專案是 SPA：`ssr: false`，正式 base path 為 `/dinner-picker/`。
+
+## 主要路由
+
+| 路由 | 功能 |
+|---|---|
+| `/` | 餐廳／飲料挑選 |
+| `/total/entry` | 新增支出、收入或轉帳 |
+| `/total` | 統計、預算與交易列表 |
+| `/total/accounts` | 帳戶管理 |
+| `/total/add-account` | 新增帳戶 |
+
+## 開發環境
+
+建議使用 Node.js 22.18 以上；GitHub Actions 使用 Node.js 22 最新版。
 
 ```bash
-# 安裝依賴
 npm install
-
-# 啟動開發伺服器
 npm run dev
-
-# 執行核心邏輯測試
-npm test
-
-# 執行型別檢查
-npm run typecheck
 ```
 
-## Supabase 資料庫更新
+本機網址：<http://localhost:4211/dinner-picker/>
 
-部署此前端版本前，請先套用 `supabase/migrations/202608030001_expense_transaction_metadata.sql`。此 migration 會加入轉帳群組與結算中繼資料，並讓刪除帳戶後的舊記帳紀錄保留為未指定帳戶。
+## 驗證
+
+```bash
+npm test
+npm run typecheck
+npm run generate
+```
+
+- `npm test`：執行核心記帳與孜保計算測試。
+- `npm run typecheck`：執行 Nuxt/Vue TypeScript 檢查。
+- `npm run generate`：建立 GitHub Pages 使用的 `.output/public`，也是部署前的正式產出驗證。
+
+## Supabase
+
+目前使用的資料表：
+
+- `total_expenses`：支出、收入、轉帳與結算 metadata。
+- `accounts`：銀行、現金、信用卡帳戶。
+- `budget_rules`：自訂期間與類別預算。
+
+部署支援轉帳與結算 metadata 的版本前，先套用：
+
+```text
+supabase/migrations/202608030001_expense_transaction_metadata.sql
+supabase/migrations/202608100001_undo_expense_settlement.sql
+```
+
+這些 migrations 會：
+
+- 新增 `transfer_group_id`, `settlement_group_id`, `settled_at`, `settled_amount`。
+- 限制 `sub_type` 只能是 `general`, `zibao`, `zi`, `transfer`。
+- 讓帳戶被刪除後，舊記帳保留並將 `account_id` 設為 null。
+- 建立只能操作登入者資料的 `undo_expense_settlement()` RPC，讓撤銷結算在單一資料庫交易內完成。
+
+Supabase project URL 與 anon key 目前由 `composables/useSupabase.ts` 建立 singleton。anon key 必須搭配正確的 RLS policy；不得在前端放置 service-role key。
 
 ## 部署
 
-專案部屬在 GitHub Pages 上。
+push 到 `main` 後，`.github/workflows/deploy.yml` 會：
 
-```bash
-npm run build
-npm run preview
-```
+1. 使用 Node.js 22 安裝依賴。
+2. 執行 `npm run generate`。
+3. 上傳 `.output/public`。
+4. 發布到 GitHub Pages。
+
+若只在本機預覽正式產出，可在 `npm run generate` 後使用靜態檔案伺服器開啟 `.output/public`。
+
+## 維護文件
+
+- `AGENTS.MD`：架構、資料流、孜保規則、UI 規範與核准界線的權威文件。
+- `Skill.MD`：AI agent 掃描、提案、實作與驗證流程。
+- `TODO-IMAGES.md`：尚待替換的側欄角色與手機背景素材。
+
+任何程式、UI、設定、依賴、資料庫、部署、素材或測試修改，都必須在同一個工作中同步更新相關 Markdown。需要長期約束後續維護者或 AI agent 的規則，統一寫入每次必讀的 `AGENTS.MD`。
+
+所有新功能先提出實際流程、影響範圍與驗收方式，經使用者核准後才實作。

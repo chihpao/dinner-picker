@@ -59,7 +59,7 @@
 7. 結算保留原始支出，另加實際收款日的一般收入。
 8. shared operation 放 store，純計算放 utils，不放 component。
 9. optimistic local cache、pending retry、rollback 語意不能被 UI 改動破壞。
-10. 手機 nav 固定四項，GitHub Pages base path 固定 `/dinner-picker/`。
+10. 手機 nav 固定四項，GitHub Pages 預設 base path 為 `/dinner-picker/`；自有網域版本使用 `/dinnerpicker/`，兩者不能共用同一份建置產物。
 11. 每次修改都要在同一個工作中更新所有相關 Markdown；`AGENTS.MD` 的長期規則、`README.md` 的功能／部署說明與其他專題文件不得落後於程式。
 
 ## Workflow

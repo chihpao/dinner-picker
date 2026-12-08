@@ -8,7 +8,7 @@
 - 產品組合：晚餐／飲料挑選器 + 個人記帳 + 情侶分帳結算
 - 技術：Nuxt 4 SPA、Vue 3 Composition API、Pinia、Supabase、TailwindCSS、Vite PWA
 - 本機開發：`http://localhost:4211/dinner-picker/`
-- 正式部署：GitHub Pages，base path 固定為 `/dinner-picker/`
+- 正式部署：GitHub Pages 預設為 `/dinner-picker/`；獨立自有網域版本使用 `DINNER_PICKER_BASE_URL=/dinnerpicker/`
 - 主要裝置：手機優先，桌面保留側欄與寬版資訊架構
 
 預設原則：UI/UX 修改不得改變商業規則、資料模型、同步行為或路由；需要改邏輯時必須先說明影響並取得使用者核准。
@@ -84,7 +84,7 @@ npm run generate
 
 - 共用商業邏輯留在 store 或 `utils/expenseLogic.ts`，不要搬進 component。
 - localStorage 資料必須以 `user_id` 隔離。
-- 登出會清除 `sb-` 與 `dinnerPicker.` 開頭的本機資料。
+- 登出由 Supabase 移除該專案的憑證，只額外清除 `dinnerPicker.` 的本機資料，保留其他同網域 App 的登入。
 - 不得把「PWA 可開啟」誤寫成「所有 Supabase 資料操作完全離線」；實際行為是本機 cache + pending retry。
 - 帳戶刪除後，既有記帳保留並由外鍵 `ON DELETE SET NULL` 轉為未指定帳戶。
 - PWA 的預先快取必須包含 `restaurants.json` 與 `drinks.json`；外部訂購頁仍需網路。
@@ -188,7 +188,7 @@ npm run generate
 2. 每個 icon SFC 的 SVG 必須包在 `<template>`。
 3. layout-heavy 修改優先使用 scoped CSS；共用 token 才放 `assets/css/main.css`。
 4. 避免 magic number；先找現有 CSS variable。
-5. 保持 route path、底部導覽順序、Supabase table 與 localStorage key 穩定。
+5. 保持各部署的 base path 與應用程式內 route、底部導覽順序、Supabase table 與 localStorage key 穩定。
 6. 不新增 `//`、`/* */`、`<!-- -->` 程式註解；既有註解可在修改相鄰程式時移除或改成自我說明命名。
 7. 保留使用者未提交的變更，不得回復無關檔案。
 8. UI 修正採最小影響面，不做無關的全檔重寫。

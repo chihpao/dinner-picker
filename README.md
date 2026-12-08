@@ -56,7 +56,7 @@
 - Vitest
 - GitHub Pages / GitHub Actions
 
-本專案是 SPA：`ssr: false`，正式 base path 為 `/dinner-picker/`。
+本專案是 SPA：`ssr: false`，GitHub Pages 預設 base path 為 `/dinner-picker/`。自有網域預覽可用 `DINNER_PICKER_BASE_URL=/dinnerpicker/ npm run generate` 產生對應的路徑版本。上傳 `.output/public` 前先排除舊版 `profile.json`（GitHub Pages 工作流程會自動排除）；不得用來源路徑的版本直接代理。靜態主機須在該前綴提供產物、保留查詢參數並支援子路由重新整理；主網域路由須先配置 Supabase OAuth 允許的回跳網址。
 
 ## 主要路由
 

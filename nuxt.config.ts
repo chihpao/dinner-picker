@@ -1,3 +1,5 @@
+const baseURL = process.env.DINNER_PICKER_BASE_URL || '/dinner-picker/'
+
 export default defineNuxtConfig({
   ssr: false,
   compatibilityDate: '2024-04-03',
@@ -21,14 +23,14 @@ export default defineNuxtConfig({
   },
 
   app: {
-    baseURL: '/dinner-picker/',
+    baseURL,
     buildAssetsDir: 'assets',
     head: {
       title: '孜保吃晚餐',
       link: [
-        { rel: 'icon', type: 'image/png', href: '/dinner-picker/favicon.png' },
-        { rel: 'manifest', href: '/dinner-picker/manifest.webmanifest' },
-        { rel: 'apple-touch-icon', href: '/dinner-picker/pwa-512x512.png' }
+        { rel: 'icon', type: 'image/png', href: baseURL + 'favicon.png' },
+        { rel: 'manifest', href: baseURL + 'manifest.webmanifest' },
+        { rel: 'apple-touch-icon', href: baseURL + 'pwa-512x512.png' }
       ],
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
@@ -56,8 +58,9 @@ export default defineNuxtConfig({
       theme_color: '#0A0A0F',
       background_color: '#05020A',
       display: 'standalone',
-      id: '/dinner-picker/',
-      start_url: '/dinner-picker/',
+      id: baseURL,
+      start_url: baseURL,
+      scope: baseURL,
       icons: [
         {
           src: 'pwa-64x64.png',
@@ -86,21 +89,22 @@ export default defineNuxtConfig({
           name: '新增支出',
           short_name: '記帳',
           description: '立即新增一筆消費紀錄',
-          url: '/dinner-picker/total/entry',
+          url: baseURL + 'total/entry',
           icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }]
         },
         {
           name: '全消費總覽',
           short_name: '總覽',
           description: '查看所有消費統計與列表',
-          url: '/dinner-picker/total',
+          url: baseURL + 'total',
           icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }]
         }
       ]
     },
     workbox: {
       globPatterns: ['**/*.{js,css,html,png,svg,ico}', 'restaurants.json', 'drinks.json'],
-      navigateFallback: '/dinner-picker/'
+      globIgnores: ['200.html', '404.html'],
+      navigateFallback: baseURL
     },
     client: {
       installPrompt: true

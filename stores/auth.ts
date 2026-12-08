@@ -12,8 +12,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (!import.meta.client) return ''
 
     const origin = window.location.origin
-    const isLocalhost = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/i.test(window.location.hostname)
-    const baseURL = isLocalhost ? '/' : config.app.baseURL
+    const baseURL = config.app.baseURL
     const cleanPath = pathname.startsWith('/') ? pathname.substring(1) : pathname
     return `${origin}${baseURL}${cleanPath}`
   }
@@ -40,7 +39,7 @@ export const useAuthStore = defineStore('auth', () => {
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i)
         if (!key) continue
-        if (key.startsWith('sb-') || key.startsWith('dinnerPicker.')) {
+        if (key.startsWith('dinnerPicker.')) {
           keysToRemove.push(key)
         }
       }

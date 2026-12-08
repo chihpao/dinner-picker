@@ -87,6 +87,7 @@ npm run generate
 - 登出會清除 `sb-` 與 `dinnerPicker.` 開頭的本機資料。
 - 不得把「PWA 可開啟」誤寫成「所有 Supabase 資料操作完全離線」；實際行為是本機 cache + pending retry。
 - 帳戶刪除後，既有記帳保留並由外鍵 `ON DELETE SET NULL` 轉為未指定帳戶。
+- PWA 的預先快取必須包含 `restaurants.json` 與 `drinks.json`；外部訂購頁仍需網路。
 - 餐廳自訂資料使用 `dinnerPicker.directory.v1`，目前只保存在裝置 localStorage，不同步 Supabase。
 
 ## 6. 記帳與帳戶規則
@@ -228,6 +229,7 @@ npm run generate
 - 360px 無水平溢出，底部導覽不遮住最後內容。
 - 721px 上方只有桌面側欄，手機導覽隱藏。
 - modal 可用 Escape 關閉、Tab 不離開、關閉後焦點還原。
+- 先讓 Service Worker 接管頁面，再離線重新整理首頁；兩個內建清單仍應可抽選。
 - 離線操作出現等待同步狀態，恢復連線後能重試。
 
 若某項無法驗證，交付時必須明確說明，不得用推測冒充已驗證。
@@ -238,6 +240,6 @@ npm run generate
 
 - 自動測試目前覆蓋核心結算／洞察純函式與 CSV 匯出，尚未涵蓋 store sync、元件互動與完整 E2E。
 - `useSupabase.ts` 目前直接包含 project URL 與 anon key；這不是 secret key，但未來若要多環境部署應另案改為 runtime config。
-- `public/profile.json` 與 `utils/index.ts` 的 `haversine()` 是已移除距離功能的殘留，未取得清理核准前不要擅自刪除。
+- `public/profile.json` 與 `utils/index.ts` 的 `haversine()` 是已移除距離功能的殘留，未取得清理核准前不要擅自刪除原始檔；正式 Pages 產物不發布該舊定位檔。
 - `TODO-IMAGES.md` 記錄側欄角色圖與手機背景素材的待替換項目。
 - `vue-router` 需維持與 Nuxt 相容的 v5；降回 v4 會讓 typecheck 出現 Volar route block plugin 警告。

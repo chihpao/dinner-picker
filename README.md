@@ -42,7 +42,7 @@
 
 ### PWA 與同步
 
-- 可安裝至手機主畫面，支援 PWA shortcuts。
+- 可安裝至手機主畫面，支援 PWA shortcuts。已安裝或由 Service Worker 接管的 App 可離線讀取內建餐廳與飲料清單並進行抽選；開啟外部訂購頁仍需網路。
 - 支出、帳戶與預算使用 Pinia + localStorage cache + pending queue。
 - 離線或網路中斷時先保留本機操作，恢復連線後可重新同步 Supabase。
 - Google OAuth 登入；各使用者的本機資料以 `user_id` 隔離。
@@ -120,7 +120,7 @@ Supabase project URL 與 anon key 目前由 `composables/useSupabase.ts` 建立 
 push 到 `main` 後，`.github/workflows/deploy.yml` 會：
 
 1. 使用 Node.js 22 安裝依賴。
-2. 執行 `npm run generate`。
+2. 執行 `npm run generate`，並從 Pages 產物移除未使用的舊版定位檔。
 3. 上傳 `.output/public`。
 4. 發布到 GitHub Pages。
 

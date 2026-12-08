@@ -28,8 +28,7 @@ export default defineNuxtConfig({
       link: [
         { rel: 'icon', type: 'image/png', href: '/dinner-picker/favicon.png' },
         { rel: 'manifest', href: '/dinner-picker/manifest.webmanifest' },
-        { rel: 'apple-touch-icon', href: '/dinner-picker/pwa-512x512.png' },
-        { rel: 'mask-icon', href: '/dinner-picker/safari-pinned-tab.svg', color: '#FFFFFF' }
+        { rel: 'apple-touch-icon', href: '/dinner-picker/pwa-512x512.png' }
       ],
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
@@ -100,7 +99,7 @@ export default defineNuxtConfig({
       ]
     },
     workbox: {
-      globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
+      globPatterns: ['**/*.{js,css,html,png,svg,ico}', 'restaurants.json', 'drinks.json'],
       navigateFallback: '/dinner-picker/'
     },
     client: {

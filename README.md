@@ -41,7 +41,7 @@
 
 ### PWA 與同步
 
-- 可安裝至手機主畫面，支援 PWA shortcuts。
+- 可從瀏覽器選單安裝至手機主畫面，支援 PWA shortcuts。站內安裝提示預設隱藏。
 - 支出與帳戶使用 Pinia + localStorage cache + pending queue。
 - 離線或網路中斷時先保留本機操作，恢復連線後可重新同步 Supabase。
 - Google OAuth 登入；各使用者的本機資料以 `user_id` 隔離。

@@ -46,7 +46,7 @@
 - 消費洞察：由總覽工具列開啟 `ExpenseInsights.vue`
 - Accounts：`pages/total/accounts.vue`, `pages/total/add-account.vue`, `AccountPanel.vue`, `stores/accounts.ts`
 - Sync：`AppSyncStatus.vue`, expenses/accounts pending queues, `useSupabase.ts`
-- PWA：`nuxt.config.ts`, `PwaInstallPrompt.vue`, `usePwaInstall.ts`, `pwa-init.client.ts`
+- PWA：`nuxt.config.ts`, `PwaInstallPrompt.vue`（預設不掛載）、`usePwaInstall.ts`、`pwa-init.client.ts`
 
 ## Non-Negotiable Invariants
 

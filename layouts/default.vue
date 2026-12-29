@@ -11,13 +11,11 @@
       </div>
       <MobileNav />
     </div>
-    <PwaInstallPrompt />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue'
-import PwaInstallPrompt from '~/components/PwaInstallPrompt.vue'
 
 const auth = useAuthStore()
 const restaurants = useRestaurantsStore()

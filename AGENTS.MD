@@ -63,7 +63,7 @@ npm run generate
 
 ### 4.3 全域殼層
 
-- `layouts/default.vue`：啟動 auth、餐廳與支出載入，組合桌面側欄、手機導覽、toast、同步狀態與 PWA prompt。
+- `layouts/default.vue`：啟動 auth、餐廳與支出載入，組合桌面側欄、手機導覽、toast 與同步狀態。保留 `PwaInstallPrompt.vue` 供日後恢復，預設不掛載。
 - `AppSyncStatus.vue`：合併支出與帳戶的離線與 pending 狀態，可手動重試。
 - `AppSuccessAnimation.vue`：新增記帳成功回饋。
 - `plugins/pwa-init.client.ts`：註冊 PWA install listener；不要重複建立第二套 listener。

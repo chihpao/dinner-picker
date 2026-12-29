@@ -318,12 +318,7 @@ const averageLabel = computed(() => {
   border-radius: 0;
   opacity: 0.9;
   transition: opacity 0.3s;
-  animation: accentPulse 3s infinite;
-}
-
-@keyframes accentPulse {
-  0%, 100% { box-shadow: 0 0 6px var(--accent, var(--primary)); }
-  50% { box-shadow: 0 0 16px var(--accent, var(--primary)), 0 0 24px var(--accent, var(--primary)); }
+  animation: none;
 }
 
 .summary-card:hover .card-accent {
@@ -358,7 +353,7 @@ const averageLabel = computed(() => {
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: cursedEnergyFlow 3s linear infinite;
+  animation: none;
   pointer-events: none;
   z-index: 2;
 }

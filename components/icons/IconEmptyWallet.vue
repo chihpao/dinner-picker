@@ -22,9 +22,6 @@
 .aura-line {
   stroke-dasharray: 20;
   stroke-dashoffset: 20;
-  animation: auraFloat 4s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
-}
-@keyframes auraFloat {
-  to { stroke-dashoffset: 0; }
+  animation: none;
 }
 </style>

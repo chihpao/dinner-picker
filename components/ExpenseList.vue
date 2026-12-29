@@ -4,20 +4,21 @@
       <div class="toolbar-primary">
         <label class="search-box">
           <span class="sr-only">搜尋記帳紀錄</span>
-          <input v-model.trim="searchQuery" type="search" placeholder="搜尋備註、帳戶、日期或金額">
+          <input v-model.trim="searchQuery" type="search" placeholder="搜尋備註、帳戶、日期或金額" aria-describedby="transaction-search-help">
         </label>
-        <button class="btn filter-toggle" type="button" @click="filtersExpanded = !filtersExpanded" :aria-expanded="filtersExpanded">
+        <button ref="filterToggleRef" class="btn filter-toggle" type="button" @click="filtersExpanded = !filtersExpanded" :aria-expanded="filtersExpanded">
           篩選<span v-if="hasActiveFilters" class="active-filter-dot"></span>
         </button>
       </div>
+      <p id="transaction-search-help" class="search-help">可用空格組合條件，例如：午餐 260</p>
       <div class="quick-filters" aria-label="快速篩選">
-        <button type="button" :class="{ active: quickRange === 'week' }" @click="setQuickRange('week')">本週</button>
-        <button type="button" :class="{ active: quickRange === 'month' }" @click="setQuickRange('month')">本月</button>
-        <button type="button" :class="{ active: filterType === 'zibao' }" @click="toggleTypeFilter('zibao')">孜保</button>
-        <button type="button" :class="{ active: filterType === 'zi' }" @click="toggleTypeFilter('zi')">保代墊</button>
-        <button type="button" :class="{ active: filterSettlement === 'unsettled' }" @click="toggleUnsettled">未結算</button>
+        <button type="button" :class="{ active: quickRange === 'week' }" :aria-pressed="quickRange === 'week'" @click="setQuickRange('week')">本週</button>
+        <button type="button" :class="{ active: quickRange === 'month' }" :aria-pressed="quickRange === 'month'" @click="setQuickRange('month')">本月</button>
+        <button type="button" :class="{ active: filterType === 'zibao' }" :aria-pressed="filterType === 'zibao'" @click="toggleTypeFilter('zibao')">孜保</button>
+        <button type="button" :class="{ active: filterType === 'zi' }" :aria-pressed="filterType === 'zi'" @click="toggleTypeFilter('zi')">保代墊</button>
+        <button type="button" :class="{ active: filterSettlement === 'unsettled' }" :aria-pressed="filterSettlement === 'unsettled'" @click="toggleUnsettled">未結算</button>
       </div>
-      <div v-if="filtersExpanded || hasActiveFilters" class="filter-panel">
+      <div v-if="filtersExpanded" class="filter-panel">
         <select v-model="filterType" class="filter-select" aria-label="收支類型">
           <option value="all">全部類型</option>
           <option value="expense">支出</option>
@@ -32,16 +33,89 @@
             {{ cat.label }}
           </option>
         </select>
+        <label class="account-filter">
+          <span>涉及帳戶</span>
+          <select v-model="filterAccount" class="filter-select" aria-label="涉及帳戶">
+            <option value="all">全部帳戶</option>
+            <option v-for="account in accounts" :key="account.id" :value="'id:' + account.id">{{ account.name }}</option>
+            <option value="unassigned">未指定帳戶</option>
+          </select>
+        </label>
+        <div class="filter-amounts">
+          <label><span>最低金額</span><input v-model.trim="minAmount" type="text" inputmode="decimal" maxlength="16" class="filter-select" placeholder="不限" :aria-invalid="!amountRange.valid" aria-describedby="amount-range-help"></label>
+          <label><span>最高金額</span><input v-model.trim="maxAmount" type="text" inputmode="decimal" maxlength="16" class="filter-select" placeholder="不限" :aria-invalid="!amountRange.valid" aria-describedby="amount-range-help"></label>
+          <p id="amount-range-help" :class="{ 'range-error': !amountRange.valid }" role="status">{{ amountRange.valid ? '以每筆交易的絕對金額篩選（含收入）' : '請輸入非負金額，最低不得高於最高。' }}</p>
+        </div>
         <div class="filter-dates">
-          <label><span>開始日期</span><input v-model="startDate" type="date" class="filter-select date-input"></label>
+          <label><span>開始日期</span><input v-model="startDate" type="date" class="filter-select date-input" :aria-invalid="!validDateRange" aria-describedby="date-range-status"></label>
           <span class="date-sep">～</span>
-          <label><span>結束日期</span><input v-model="endDate" type="date" class="filter-select date-input"></label>
+          <label><span>結束日期</span><input v-model="endDate" type="date" class="filter-select date-input" :aria-invalid="!validDateRange" aria-describedby="date-range-status"></label>
+        </div>
+        <div class="date-range-tools">
+          <p id="date-range-status" role="status" :class="{ 'range-error': !validDateRange }">{{ !validDateRange ? '開始日期不可晚於結束日期。' : dateSpan ? `共 ${dateSpan} 天 · 可切換等長期間` : '設定起迄日期即可比較等長期間。' }}</p>
+          <button v-if="!validDateRange && startDate && endDate" type="button" class="btn" @click="swapDates">交換起迄日期</button>
+          <template v-else-if="dateSpan">
+            <button type="button" class="btn" @click="moveDates(-1)">上一期間</button>
+            <button type="button" class="btn" @click="moveDates(1)">下一期間</button>
+          </template>
         </div>
         <button v-if="hasActiveFilters" @click="resetFilters" class="btn btn-sm reset-btn" type="button" aria-label="清除所有篩選">
           <IconX class="w-3 h-3" /><span>清除</span>
         </button>
       </div>
-      <span class="result-count">顯示 {{ sortedEntries.length }} / {{ totalTransactionCount }} 筆交易</span>
+      <div v-if="hasActiveFilters" class="active-filter-line" aria-label="已套用的篩選">
+        <button v-for="chip in activeFilterChips" :key="chip.key" type="button"
+          class="filter-chip" :aria-label="`移除篩選：${chip.label}`" @click="clearFilter(chip.key)">
+          <span>{{ chip.label }}</span><span aria-hidden="true">×</span>
+        </button>
+        <button type="button" class="filter-chip clear-all" @click="clearAllChips">全部清除</button>
+      </div>
+      <div class="visible-cashflow" aria-label="目前篩選的收支摘要">
+        <div class="cashflow-heading"><strong>目前篩選收支</strong><span>實際記帳金額 · 不含轉帳</span></div>
+        <div class="cashflow-figures" aria-live="polite">
+          <div><span>支出</span><strong data-testid="visible-expenses">{{ formatCurrency(visibleCashflow.expense) }}</strong></div>
+          <div><span>收入</span><strong data-testid="visible-income">{{ formatCurrency(visibleCashflow.income) }}</strong></div>
+          <div class="net-figure"><span>淨現金流</span><strong data-testid="visible-net">{{ formatCurrency(getCashflowNet(visibleCashflow)) }}</strong></div>
+        </div>
+      </div>
+      <details v-if="priorPeriod && amountRange.valid" class="period-compare">
+        <summary>同條件比較上一期間 <span>{{ priorPeriod.start }} 至 {{ priorPeriod.end }}</span></summary>
+        <p>等長日期區間，保留其他篩選（含搜尋），不含轉帳；比較已載入紀錄。</p>
+        <div class="period-compare-grid" aria-live="polite">
+          <div><span>指標</span><span>目前</span><span>上一期</span><span>差額</span></div>
+          <div v-for="row in periodRows" :key="row.label"><strong>{{ row.label }}</strong><span>{{ formatCurrency(row.current) }}</span><span>{{ formatCurrency(row.prior) }}</span><strong :data-testid="'period-delta-' + row.key">{{ row.delta > 0 ? '+' : '' }}{{ formatCurrency(row.delta) }}</strong></div>
+        </div>
+        <div class="delta-viz" aria-label="收支差額圖，左為減少，右為增加">
+          <div class="delta-viz-axis"><span>減少</span><span>0</span><span>增加</span></div>
+          <div v-for="row in periodRows" :key="row.key" class="delta-viz-row">
+            <span>{{ row.label }}</span>
+            <div class="delta-track" aria-hidden="true"><span class="delta-axis"></span><span class="delta-bar" :class="row.delta < 0 ? 'negative' : 'positive'" :style="{ width: signedDeltaWidth(row.delta,periodRows.map(item => item.delta)) + '%' }"></span></div>
+            <strong>{{ row.delta > 0 ? '+' : '' }}{{ formatCurrency(row.delta) }}</strong>
+          </div>
+        </div>
+      </details>
+      <div class="result-sort-line">
+        <div class="result-selection">
+          <span class="result-count" role="status" aria-live="polite">顯示 {{ sortedEntries.length }} / {{ totalTransactionCount }} 筆交易<span v-if="selectedCount"> · 已選 {{ selectedCount }} 筆</span></span>
+          <button v-if="sortedEntries.length" type="button" class="btn visible-selection" :disabled="loading" :aria-pressed="allSelected" @click="toggleSelectAll">{{ allSelected ? '取消全選' : '全選目前結果' }}</button>
+        </div>
+        <label class="sort-field"><span>排序</span><select v-model="sortChoice" aria-label="交易排序">
+          <option value="date:desc">最新日期</option><option value="date:asc">最早日期</option>
+          <option value="amount:desc">金額由高到低</option><option value="amount:asc">金額由低到高</option>
+          <option value="sub_type:desc">類型（降冪）</option><option value="sub_type:asc">類型（升冪）</option>
+          <option value="category:desc">類別（降冪）</option><option value="category:asc">類別（升冪）</option>
+          <option value="account_id:desc">帳戶（降冪）</option><option value="account_id:asc">帳戶（升冪）</option>
+          <option value="note:desc">備註（降冪）</option><option value="note:asc">備註（升冪）</option>
+        </select></label>
+      </div>
+      <div v-if="selectedCount" class="selected-cashflow" aria-label="已選交易收支" aria-live="polite">
+        <div class="selected-cashflow-heading"><strong>已選 {{ selectedCount }} 筆的小計</strong><span>僅目前結果 · 不含轉帳</span></div>
+        <div class="selected-cashflow-figures">
+          <div><span>選取支出</span><strong data-testid="selected-expense">{{ formatCurrency(selectedCashflow.expense) }}</strong></div>
+          <div><span>選取收入</span><strong data-testid="selected-income">{{ formatCurrency(selectedCashflow.income) }}</strong></div>
+          <div class="net-figure"><span>選取淨流量</span><strong data-testid="selected-net">{{ formatCurrency(getCashflowNet(selectedCashflow)) }}</strong></div>
+        </div>
+      </div>
     </div>
 
     <div v-if="user && !accounts.length" class="account-notice">
@@ -82,7 +156,7 @@
       <div class="expense-list-header">
         <div class="header-cell checkbox-cell">
           <label class="custom-checkbox">
-            <input type="checkbox" :checked="allSelected" @change="toggleSelectAll" :disabled="!entries.length || loading">
+            <input type="checkbox" :checked="allSelected" aria-label="全選目前顯示的交易" :indeterminate.prop="selectedCount > 0 && !allSelected" @change="toggleSelectAll" :disabled="!entries.length || loading">
             <span class="checkmark"></span>
           </label>
         </div>
@@ -378,7 +452,7 @@ import IconBatchEdit from '~/components/icons/IconBatchEdit.vue'
 import { useExpenseFilters } from '~/composables/useExpenseFilters'
 import { useToast } from '~/composables/useToast'
 import { isTransferEntry, formatCurrency, formatDate, toISODate, startOfWeek, vibrate } from '~/utils'
-import { allocateHalfShares, visibleSelectionIds } from '~/utils/expenseLogic'
+import { compareCashflow, signedDeltaWidth, allocateHalfShares, calculateVisibleCashflow, getCashflowNet, calculateSelectedCashflow, matchesAccountFilter, parseAmountRange, matchesAmountRange, matchesTransactionSearch, dateRangeIsValid, shiftDateRange, visibleSelectionIds } from '~/utils/expenseLogic'
 
 const authStore = useAuthStore()
 const { user } = storeToRefs(authStore)
@@ -399,14 +473,28 @@ const editingEntry = computed(() => entries.value.find(e => e.id === editingId.v
 const bulkModalOpen = ref(false)
 const bulkEditModalOpen = ref(false)
 const filtersExpanded = ref(false)
+const filterToggleRef = ref<HTMLButtonElement | null>(null)
 const selectedIds = ref<Set<string>>(new Set())
 const sortKey = ref<'date' | 'amount' | 'account_id' | 'note' | 'sub_type' | 'category'>('date')
 const sortOrder = ref<'asc' | 'desc'>('desc')
+const sortChoice = computed({
+  get: () => `${sortKey.value}:${sortOrder.value}`,
+  set: (choice: string) => {
+    const [key, order] = choice.split(':')
+    if (key && ['date', 'amount', 'account_id', 'note', 'sub_type', 'category'].includes(key) && (order === 'asc' || order === 'desc')) {
+      sortKey.value = key as typeof sortKey.value
+      sortOrder.value = order
+    }
+  }
+})
 const {
   searchQuery,
   filterType,
   filterCategory,
+  filterAccount,
   filterSettlement,
+  minAmount,
+  maxAmount,
   startDate,
   endDate,
   resetFilters,
@@ -455,7 +543,19 @@ const collapseTransferEntries = (list: ExpenseEntry[]) => {
   }, [])
 }
 
-const filteredEntries = computed(() => {
+const validDateRange = computed(() => dateRangeIsValid(startDate.value,endDate.value))
+const dateSpan = computed(() => validDateRange.value && startDate.value && endDate.value ? Math.round((Date.parse(endDate.value)-Date.parse(startDate.value))/86400000)+1 : 0)
+const swapDates = () => {
+  const first = startDate.value
+  startDate.value = endDate.value
+  endDate.value = first
+}
+const moveDates = (direction: -1 | 1) => {
+  const next = shiftDateRange(startDate.value,endDate.value,direction)
+  if (next) { startDate.value = next.start; endDate.value = next.end }
+}
+const amountRange = computed(() => parseAmountRange(minAmount.value, maxAmount.value))
+const nonDateFilteredEntries = computed(() => {
   let list = [...entries.value]
 
   if (filterType.value !== 'all') {
@@ -468,6 +568,8 @@ const filteredEntries = computed(() => {
       return true
     })
   }
+
+  if (filterAccount.value !== 'all') list = list.filter(entry => matchesAccountFilter(entry.account_id, filterAccount.value, accounts.value.map(account => account.id)))
 
   if (filterCategory.value !== 'all') {
     list = list.filter((entry) => (entry.category ?? '') === filterCategory.value)
@@ -482,8 +584,7 @@ const filteredEntries = computed(() => {
     )
   }
 
-  if (startDate.value) list = list.filter((entry) => entry.date >= startDate.value)
-  if (endDate.value) list = list.filter((entry) => entry.date <= endDate.value)
+  if (minAmount.value || maxAmount.value) list = list.filter(entry => matchesAmountRange(entry.amount, amountRange.value))
 
   const keyword = searchQuery.value.toLowerCase()
   if (!keyword) return list
@@ -495,10 +596,22 @@ const filteredEntries = computed(() => {
     const amount = String(Math.abs(entry.amount))
     const category = categoryLabel(entry.category).toLowerCase()
     const type = typeLabel(entry).toLowerCase()
-    return account.includes(keyword) || date.includes(keyword) || note.includes(keyword) || amount.includes(keyword) || category.includes(keyword) || type.includes(keyword)
+    return matchesTransactionSearch(keyword, [account, date, entry.date, note, amount, category, type])
   })
 })
 
+const filteredEntries = computed(() => {
+  if (!validDateRange.value) return []
+  return nonDateFilteredEntries.value.filter(entry =>
+    (!startDate.value || entry.date >= startDate.value) && (!endDate.value || entry.date <= endDate.value))
+})
+const priorPeriod = computed(() => shiftDateRange(startDate.value,endDate.value,-1))
+const periodRows = computed(() => {
+  if (!priorPeriod.value) return []
+  const {start,end} = priorPeriod.value
+  const prior = calculateVisibleCashflow(nonDateFilteredEntries.value.filter(entry => entry.date >= start && entry.date <= end))
+  return compareCashflow(visibleCashflow.value,prior)
+})
 const sortedEntries = computed(() => {
   const list = collapseTransferEntries(filteredEntries.value)
   return list.sort((a, b) => {
@@ -514,6 +627,8 @@ const sortedEntries = computed(() => {
   })
 })
 
+const visibleCashflow = computed(() => calculateVisibleCashflow(filteredEntries.value))
+
 const totalTransactionCount = computed(() => collapseTransferEntries(entries.value).length)
 
 const quickRange = computed<'week' | 'month' | null>(() => {
@@ -527,6 +642,34 @@ const quickRange = computed<'week' | 'month' | null>(() => {
   if (startDate.value === toISODate(monthStart) && endDate.value === toISODate(monthEnd)) return 'month'
   return null
 })
+
+type FilterChipKey = 'search' | 'type' | 'category' | 'account' | 'date' | 'amount' | 'settlement'
+const activeFilterChips = computed(() => {
+  const chips: { key: FilterChipKey; label: string }[] = []
+  const types: Record<string, string> = { expense: '支出', income: '收入', zibao: '孜保', zi: '保代墊', transfer: '轉帳' }
+  if (searchQuery.value) chips.push({ key: 'search', label: `搜尋：${searchQuery.value}` })
+  if (filterType.value !== 'all') chips.push({ key: 'type', label: types[filterType.value] || filterType.value })
+  if (filterCategory.value !== 'all') chips.push({ key: 'category', label: categoryLabel(filterCategory.value) })
+  if (filterAccount.value !== 'all') chips.push({ key: 'account', label: '帳戶：' + (filterAccount.value === 'unassigned' ? '未指定' : accountLabel(filterAccount.value.slice(3))) })
+  if (startDate.value || endDate.value) chips.push({ key: 'date', label: !validDateRange.value ? '日期範圍無效' : quickRange.value === 'week' ? '本週' : quickRange.value === 'month' ? '本月' : `${startDate.value || '不限'} ～ ${endDate.value || '不限'}` })
+  if (minAmount.value || maxAmount.value) chips.push({ key: 'amount', label: amountRange.value.valid ? `金額：${minAmount.value || '不限'} ～ ${maxAmount.value || '不限'}` : '金額範圍無效' })
+  if (filterSettlement.value === 'unsettled') chips.push({ key: 'settlement', label: '未結算' })
+  return chips
+})
+const clearFilter = (key: FilterChipKey) => {
+  if (key === 'search') searchQuery.value = ''
+  else if (key === 'type') filterType.value = 'all'
+  else if (key === 'category') filterCategory.value = 'all'
+  else if (key === 'account') filterAccount.value = 'all'
+  else if (key === 'date') { startDate.value = ''; endDate.value = '' }
+  else if (key === 'amount') { minAmount.value = ''; maxAmount.value = '' }
+  else if (key === 'settlement') filterSettlement.value = 'all'
+  nextTick(() => filterToggleRef.value?.focus())
+}
+const clearAllChips = () => {
+  resetFilters()
+  nextTick(() => filterToggleRef.value?.focus())
+}
 
 const setQuickRange = (range: 'week' | 'month') => {
   if (quickRange.value === range) {
@@ -557,6 +700,7 @@ const getSortArrow = (key: string) => {
 
 const visibleIds = computed(() => visibleSelectionIds(sortedEntries.value))
 const selectedCount = computed(() => [...selectedIds.value].filter(id => visibleIds.value.has(id)).length)
+const selectedCashflow = computed(() => calculateSelectedCashflow(sortedEntries.value, selectedIds.value))
 const allSelected = computed(() => sortedEntries.value.length > 0 && selectedCount.value === sortedEntries.value.length)
 
 const startEdit = (entry: ExpenseEntry) => {
@@ -860,7 +1004,7 @@ defineExpose({ openBulkDelete, openSettleModal })
   inset: 0;
   background: linear-gradient(90deg, transparent 0%, rgba(168, 85, 247, 0.12) 50%, transparent 100%);
   background-size: 200% 100%;
-  animation: cursedEnergyFlow 4s linear infinite;
+  animation: none;
   pointer-events: none;
 }
 .type-zibao {
@@ -876,7 +1020,7 @@ defineExpose({ openBulkDelete, openSettleModal })
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%23C084FC' stroke-width='0.8' opacity='0.5'/%3E%3Ccircle cx='8' cy='8' r='3.5' fill='none' stroke='%23C084FC' stroke-width='0.6' opacity='0.7'/%3E%3Ccircle cx='8' cy='8' r='1.5' fill='%23C084FC' opacity='0.6'/%3E%3Ccircle cx='28' cy='8' r='5' fill='none' stroke='%23C084FC' stroke-width='0.7' opacity='0.4'/%3E%3Ccircle cx='28' cy='8' r='2.5' fill='none' stroke='%23C084FC' stroke-width='0.5' opacity='0.6'/%3E%3C/svg%3E");
   background-size: 40px 16px;
   background-repeat: repeat-x;
-  animation: zibaoRipple 3s linear infinite;
+  animation: none;
   pointer-events: none;
   opacity: 0.6;
 }
@@ -892,7 +1036,7 @@ defineExpose({ openBulkDelete, openSettleModal })
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath d='M2,4 Q6,2 10,5 T18,4 T26,5 T34,4 T38,5' fill='none' stroke='%23EF4444' stroke-width='0.7' opacity='0.5'/%3E%3Ccircle cx='5' cy='11' r='1.2' fill='%23EF4444' opacity='0.6'/%3E%3Ccircle cx='15' cy='12' r='0.9' fill='%23EF4444' opacity='0.5'/%3E%3Ccircle cx='25' cy='11' r='1.1' fill='%23EF4444' opacity='0.55'/%3E%3Ccircle cx='35' cy='12' r='0.8' fill='%23EF4444' opacity='0.45'/%3E%3C/svg%3E");
   background-size: 40px 16px;
   background-repeat: repeat-x;
-  animation: bloodDrip 2.5s ease-in-out infinite;
+  animation: none;
   pointer-events: none;
   opacity: 0.7;
 }
@@ -908,24 +1052,10 @@ defineExpose({ openBulkDelete, openSettleModal })
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath d='M4,8 Q12,2 20,8 T36,8' fill='none' stroke='%2322D3EE' stroke-width='0.8' opacity='0.5'/%3E%3Cpath d='M4,8 Q12,14 20,8 T36,8' fill='none' stroke='%2322D3EE' stroke-width='0.6' opacity='0.35'/%3E%3C/svg%3E");
   background-size: 40px 16px;
   background-repeat: repeat-x;
-  animation: cursedSpeech 3s linear infinite;
+  animation: none;
   pointer-events: none;
   opacity: 0.6;
 }
-@keyframes zibaoRipple {
-  0% { background-position: 0 0; }
-  100% { background-position: 40px 0; }
-}
-@keyframes bloodDrip {
-  0%, 100% { background-position: 0 0; transform: translateY(0); }
-  50% { background-position: 4px 0; transform: translateY(0.5px); }
-}
-@keyframes cursedSpeech {
-  0% { background-position: 0 0; opacity: 0.4; }
-  50% { opacity: 0.7; }
-  100% { background-position: 40px 0; opacity: 0.4; }
-}
-
 .list-cursed-enter-active,
 .list-cursed-leave-active {
   transition: all 0.35s cubic-bezier(0.55, 0.085, 0.68, 0.53);
@@ -1079,6 +1209,8 @@ defineExpose({ openBulkDelete, openSettleModal })
   gap: 8px;
 }
 
+.search-help { margin: 0; color: var(--ink-light); font-size: 13px; line-height: 1.45; }
+
 .quick-filters {
   display: flex;
   gap: 6px;
@@ -1092,7 +1224,7 @@ defineExpose({ openBulkDelete, openSettleModal })
 }
 
 .quick-filters button {
-  min-height: 34px;
+  min-height: 44px;
   flex: none;
   padding: 0 11px;
   border: 1px solid var(--border);
@@ -1115,6 +1247,7 @@ defineExpose({ openBulkDelete, openSettleModal })
 
 .filter-toggle {
   min-width: 76px;
+  min-height: 44px;
   position: relative;
 }
 
@@ -1126,6 +1259,8 @@ defineExpose({ openBulkDelete, openSettleModal })
   box-shadow: 0 0 8px var(--primary);
   margin-left: 6px;
 }
+
+.search-box input { min-height: 44px; }
 
 .search-box input,
 .filter-select {
@@ -1157,6 +1292,34 @@ defineExpose({ openBulkDelete, openSettleModal })
 }
 
 
+.active-filter-line {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 6px;
+  padding: 6px 0;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--primary-light);
+  background: rgba(147, 51, 234, .14);
+  color: var(--ink);
+  font-size: 12px;
+  text-align: left;
+}
+.filter-chip span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.filter-chip.clear-all { border-color: var(--border); background: var(--surface-strong); }
+.filter-chip:focus-visible, .quick-filters button:focus-visible, .filter-toggle:focus-visible {
+  outline: 2px solid var(--primary-light);
+  outline-offset: 2px;
+}
+
 .result-count {
   color: var(--ink-light);
   font-size: 12px;
@@ -1172,6 +1335,13 @@ defineExpose({ openBulkDelete, openSettleModal })
   background: rgba(255, 255, 255, 0.03);
 }
 
+.account-filter { display: grid; grid-column: 1 / -1; gap: 4px; color: var(--ink-light); font-size: 12px; min-width: 0; }
+.account-filter .filter-select { min-height: 44px; }
+.filter-amounts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px 8px; }
+.filter-amounts label { display: grid; gap: 4px; min-width: 0; color: var(--ink-light); font-size: 14px; }
+.filter-amounts input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; }
+.filter-amounts p { grid-column: 1 / -1; margin: 0; color: var(--ink-light); font-size: 12px; overflow-wrap: anywhere; }
+.filter-amounts p.range-error { color: #ffc4b9; }
 .filter-dates {
   display: flex;
   align-items: center;
@@ -1190,11 +1360,15 @@ defineExpose({ openBulkDelete, openSettleModal })
 
 .date-input {
   flex: 1;
-  height: 34px !important;
+  height: 44px !important; min-height: 44px; width: 100%; min-width: 0; box-sizing: border-box;
   font-family: var(--font-pixel);
   font-size: 12px;
 }
 
+.date-range-tools { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.date-range-tools p { grid-column: 1 / -1; margin: 0; color: var(--ink-light); font-size: 12px; }
+.date-range-tools p.range-error { color: #ffc4b9; }
+.date-range-tools button { min-height: 44px; min-width: 0; font-size: 13px; padding: 4px; }
 .date-sep {
   color: var(--ink-light);
   font-family: var(--font-pixel);
@@ -1536,7 +1710,10 @@ defineExpose({ openBulkDelete, openSettleModal })
 
   .filter-dates {
     grid-column: 1;
+    flex-direction: column;
+    align-items: stretch;
   }
+  .date-sep { display: none; }
 
   .account-notice {
     align-items: flex-start;
@@ -1816,9 +1993,13 @@ defineExpose({ openBulkDelete, openSettleModal })
   display: flex;
   align-items: center;
   gap: 6px;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: nowrap;
   padding: 6px 12px;
   border-radius: 0;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s;
 }
 
 .selection-btn.cancel {
@@ -1831,8 +2012,8 @@ defineExpose({ openBulkDelete, openSettleModal })
 }
 
 .selection-btn.delete {
-  background: var(--danger);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+  background: #792F3B;
+  border: 1px solid #FF8585;
 }
 
 .selection-btn.edit {
@@ -1845,13 +2026,13 @@ defineExpose({ openBulkDelete, openSettleModal })
 }
 
 .selection-btn.delete:hover {
-  background: #dc2626;
-  transform: translateY(-1px);
+  background: #9C3947;
 }
 
 .selection-btn :deep(svg) {
   width: 16px;
   height: 16px;
+  flex: none;
 }
 
 .selection-bar-enter-active,
@@ -1872,9 +2053,27 @@ defineExpose({ openBulkDelete, openSettleModal })
 @media (max-width: 768px) {
   .selection-bar {
     bottom: calc(var(--mobile-nav-height) + 16px);
-    min-width: calc(100% - 32px);
+    width: calc(100% - 24px);
+    min-width: 0;
     border-radius: 0;
   }
+}
+
+@media (max-width: 480px) {
+  .selection-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .selection-info { justify-content: center; }
+  .selection-text { white-space: nowrap; }
+  .selection-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .selection-btn { padding: 6px; }
 }
 
 @media (min-width: 769px) {
@@ -1887,9 +2086,9 @@ defineExpose({ openBulkDelete, openSettleModal })
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
 .selection-bar.glass {
-  background: var(--glass-bg);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  background: #171223;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--glass-border);
   color: var(--ink);
 }
@@ -1919,22 +2118,11 @@ defineExpose({ openBulkDelete, openSettleModal })
   width: 100px;
   height: 80px;
   filter: drop-shadow(0 0 8px rgba(147, 51, 234, 0.5));
-  animation: spiritFloat 3s ease-in-out infinite;
+  animation: none;
 }
 
 .spirit-eye {
-  animation: spiritEyeBlink 4s infinite;
-}
-
-@keyframes spiritFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-
-@keyframes spiritEyeBlink {
-  0%, 90%, 100% { opacity: 0.8; }
-  93% { opacity: 0.1; }
-  96% { opacity: 0.8; }
+  animation: none;
 }
 
 .spirit-label {
@@ -1962,14 +2150,8 @@ defineExpose({ openBulkDelete, openSettleModal })
   height: 120px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(147,51,234,0.6) 30%, transparent 70%);
-  animation: blackFlashBurst 0.6s cubic-bezier(0, 1, 0, 1) forwards;
+  display: none;
   pointer-events: none;
-}
-
-@keyframes blackFlashBurst {
-  0% { transform: scale(0); opacity: 1; }
-  40% { transform: scale(1.5); opacity: 0.8; }
-  100% { transform: scale(3); opacity: 0; }
 }
 
 .spirit-shattering {
@@ -1981,7 +2163,7 @@ defineExpose({ openBulkDelete, openSettleModal })
 
 @keyframes spiritShatter {
   0% { transform: scale(1) rotate(0); opacity: 1; }
-  50% { transform: scale(1.3) rotate(10deg); opacity: 0.7; filter: drop-shadow(0 0 20px rgba(239, 68, 68, 0.8)) brightness(1.5); }
+  50% { transform: scale(1.3) rotate(10deg); opacity: 0.7; filter: none; }
   100% { transform: scale(2.5) rotate(25deg); opacity: 0; filter: blur(8px); }
 }
 
@@ -2002,4 +2184,44 @@ defineExpose({ openBulkDelete, openSettleModal })
   30% { transform: scale(1.2) skewX(5deg); opacity: 1; }
   100% { transform: scale(1) skewX(0); opacity: 1; }
 }
+.visible-cashflow { display:grid; gap:8px; border:1px solid var(--border); border-radius:12px; padding:12px; background:var(--card-bg,transparent); min-width:0; }
+.cashflow-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 10px; }
+.cashflow-heading strong { font-size:14px; }
+.cashflow-heading span,.cashflow-figures span { font-size:12px; color:var(--text-muted,#a9a9b2); }
+.cashflow-figures { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.cashflow-figures>div { min-width:0; display:grid; gap:4px; }
+.cashflow-figures strong { font-variant-numeric:tabular-nums; font-size:clamp(14px,4vw,20px); overflow-wrap:anywhere; }
+.result-selection { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.visible-selection { min-height:44px; padding:8px 14px; font-size:.83rem; white-space:normal; }
+.visible-selection[aria-pressed="true"] { border-color:var(--accent); }
+.result-sort-line { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.sort-field { display:flex; align-items:center; gap:7px; font-size:.82rem; }
+.sort-field select { min-height:44px; min-width:0; max-width:100%; color:var(--text); background:var(--surface, #1a1a22); border:1px solid var(--border); border-radius:8px; padding:4px 8px; font:inherit; }
+.sort-field select:focus-visible { outline:2px solid #a5b4fc; outline-offset:2px; }
+@media(max-width:390px){.result-sort-line{align-items:stretch; flex-direction:column}.sort-field select{flex:1}}
+/* Separate selected subtotal from visible-filter totals and account balance. */
+.selected-cashflow { display:grid; gap:10px; min-width:0; padding:12px; border-left:3px solid var(--accent); border-radius:8px; background:var(--surface,#1a1a22); }
+.selected-cashflow-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 8px; }
+.selected-cashflow-heading strong { font-size:14px; }
+.selected-cashflow-heading span,.selected-cashflow-figures span { font-size:12px; color:var(--text-muted,#a9a9b2); }
+.selected-cashflow-figures { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.selected-cashflow-figures > div { display:grid; min-width:0; gap:4px; }
+.selected-cashflow-figures strong { font-variant-numeric:tabular-nums; font-size:clamp(14px,4vw,19px); overflow-wrap:anywhere; }
+.period-compare { border: 1px solid var(--border); border-radius: 12px; padding: 0 12px 8px; background: var(--panel, #222); }
+.period-compare summary { min-height:44px; cursor:pointer; line-height:1.45; padding: 10px 0; font-weight:650; color:var(--text); }
+.period-compare summary span { display:block; font-size:12px; font-weight:400; color:var(--text-muted); }
+.period-compare p { font-size:12px; color:var(--text-muted); margin:0 0 8px; }
+.delta-viz { margin-top:14px; padding:12px 0 4px; border-top:1px solid var(--border); }
+.delta-viz-axis { display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); padding:0 0 8px; }
+.delta-viz-row { display:grid; grid-template-columns:minmax(44px,.8fr) minmax(64px,1.5fr) minmax(66px,1fr); gap:8px; align-items:center; margin-bottom:10px; font-size:12px; }
+.delta-viz-row strong { text-align:right; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.delta-track { position:relative; height:20px; background:rgba(255,255,255,.04); }
+.delta-axis { position:absolute; top:0; bottom:0; left:50%; border-left:1px solid var(--text-muted); }
+.delta-bar { position:absolute; top:4px; height:12px; border-radius:2px; }
+.delta-bar.negative { right:50%; background:#b8a4e9; }
+.delta-bar.positive { left:50%; background:#9bc8f0; }
+.period-compare-grid { font-variant-numeric:tabular-nums; }
+.period-compare-grid > div { display:grid; grid-template-columns: .9fr 1fr 1fr 1fr; gap:6px; padding:8px 0; border-top:1px solid var(--border); align-items:center; font-size:clamp(11px,3.5vw,14px); }
+.period-compare-grid > div > * { min-width:0; overflow-wrap:anywhere; }
+.period-compare-grid > div > :not(:first-child) { text-align:right; }
 </style>

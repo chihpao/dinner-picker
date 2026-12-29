@@ -464,7 +464,7 @@ const saveEdit = async (id: string) => {
   border-radius: var(--radius-sm);
   background: linear-gradient(90deg, var(--bg-body) 25%, var(--border) 50%, var(--bg-body) 75%);
   background-size: 200% 100%;
-  animation: accountSkeleton 1.2s ease-in-out infinite;
+  animation: none;
 }
 
 .skeleton-title {
@@ -474,11 +474,6 @@ const saveEdit = async (id: string) => {
 
 .skeleton-short {
   width: 72%;
-}
-
-@keyframes accountSkeleton {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
 }
 
 .account-card:hover {
@@ -498,7 +493,7 @@ const saveEdit = async (id: string) => {
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: cursedEnergyFlow 2.5s linear infinite;
+  animation: none;
   pointer-events: none;
   z-index: 1;
 }

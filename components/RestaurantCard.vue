@@ -155,7 +155,7 @@ const getIcon = (name: string) => {
   font-size: 48px;
   color: var(--primary);
   opacity: 0.15;
-  animation: sigilSpin 4s linear infinite;
+  animation: none;
 }
 
 .card-icon {
@@ -163,11 +163,6 @@ const getIcon = (name: string) => {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-@keyframes sigilSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
 }
 
 .skeleton-icon { width: 56px; height: 56px; border-radius: 0; }

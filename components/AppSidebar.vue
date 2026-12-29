@@ -192,7 +192,7 @@ onUnmounted(() => {
   width: 3px;
   background: linear-gradient(180deg, transparent 0%, var(--primary-light) 50%, transparent 100%);
   background-size: 100% 200%;
-  animation: cursedEnergyFlow 2.5s linear infinite;
+  animation: none;
 }
 
 .nav-item:active {

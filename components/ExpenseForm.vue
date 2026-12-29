@@ -19,11 +19,12 @@
         <button type="button" @click="clearDraft">清除草稿</button>
       </div>
       <div class="type-toggle-wrapper">
-        <div class="type-toggle">
+        <div class="type-toggle" role="group" aria-label="記帳類型">
           <div class="toggle-slider" :class="form.type"></div>
           <button
             type="button"
             :class="['btn-toggle', { active: form.type === 'expense' }]"
+            :aria-pressed="form.type === 'expense'"
             @click="form.type = 'expense'"
           >
             支出
@@ -31,6 +32,7 @@
           <button
             type="button"
             :class="['btn-toggle', { active: form.type === 'income' }]"
+            :aria-pressed="form.type === 'income'"
             @click="form.type = 'income'"
           >
             收入
@@ -38,6 +40,7 @@
           <button
             type="button"
             :class="['btn-toggle', { active: form.type === 'transfer' }]"
+            :aria-pressed="form.type === 'transfer'"
             @click="form.type = 'transfer'"
           >
             轉帳
@@ -46,9 +49,11 @@
       </div>
 
       <div class="amount-section">
+        <label for="entry-amount" class="entry-amount-label">{{ submitBtnText }}金額 <span>新臺幣</span></label>
         <div class="amount-wrapper">
           <span class="prefix">NT$</span>
           <input
+            id="entry-amount"
             ref="amountInputRef"
             class="amount-input"
             type="number"
@@ -61,7 +66,7 @@
           >
         </div>
         <div class="quick-amounts">
-          <button v-for="amt in quickAmounts" :key="amt" type="button" class="amt-chip" @click="setAmount(amt)">
+          <button v-for="amt in quickAmounts" :key="amt" type="button" class="amt-chip" :aria-pressed="form.amount === amt" @click="setAmount(amt)">
             {{ amt }}
           </button>
         </div>
@@ -83,7 +88,7 @@
       </div>
 
       <div class="date-row">
-        <input class="input date-input" type="date" v-model="form.date" required>
+        <input aria-label="記帳日期" class="input date-input" type="date" v-model="form.date" required>
         <div class="quick-date">
           <button
             v-for="d in dateChips"
@@ -149,7 +154,7 @@
       </template>
 
       <div class="note-row">
-        <input class="input note-input" type="text" v-model="form.note" :placeholder="notePlaceholder">
+        <input aria-label="記帳備註" class="input note-input" type="text" v-model="form.note" :placeholder="notePlaceholder">
       </div>
 
       <div class="form-actions">
@@ -720,7 +725,7 @@ const handleSubmit = async () => {
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: cursedEnergyFlow 2s linear infinite;
+  animation: none;
   pointer-events: none;
   z-index: 1;
 }
@@ -1056,4 +1061,14 @@ const handleSubmit = async () => {
     margin-top: 16px;
   }
 }
+.entry-amount-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.88rem; font-weight: 700; letter-spacing: .08em; color: var(--ink); margin: 0 0 8px; }
+.entry-amount-label span { color: var(--ink-light); font-size: .72rem; font-weight: 500; }
+.amt-chip[aria-pressed="true"] { outline: 1px solid var(--primary-light); color: var(--primary-light); background: rgba(147,51,234,.2); }
+.amt-chip:focus-visible,.btn-toggle:focus-visible { outline: 2px solid var(--primary-light); outline-offset: 3px; }
+@media (max-width: 360px) {
+  .entry-panel,.expense-form,.amount-wrapper,.amount-input,.inline-selects,.date-input { min-width: 0; max-width: 100%; }
+  .date-row { flex-direction: column; align-items: stretch; }
+  .date-input,.quick-date { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .toggle-slider,.btn-toggle,.amt-chip,.amount-wrapper { transition: none !important; } .amount-wrapper:focus-within::after { animation: none; } }
 </style>

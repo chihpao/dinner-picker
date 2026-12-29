@@ -91,13 +91,7 @@ defineExpose({ show })
   background: rgba(3, 3, 5, 0.95);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  animation: blackFlashBg 150ms cubic-bezier(0, 1, 0, 1) forwards;
-}
-
-@keyframes blackFlashBg {
-  0% { background: #fff; filter: invert(1) contrast(200%); }
-  40% { background: #000; filter: invert(0) contrast(150%); }
-  100% { background: rgba(3, 3, 5, 0.95); filter: none; }
+  filter: none; /* Stable dark overlay; no white frame or inversion. */
 }
 
 .success-content {

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applySettlementUndo,
+  compareCashflow, signedDeltaWidth, applySettlementUndo,
   allocateHalfShares,
   calculateElapsedAverage,
   calculateCategoryPersonalSpend,
   calculatePersonalSpend,
+  calculateVisibleCashflow, getCashflowNet,
+  calculateSelectedCashflow,
+  matchesAccountFilter,
+  parseAmountRange,
+  matchesAmountRange,
+  matchesTransactionSearch, dateRangeIsValid, shiftDateRange,
   calculatePersonalSpendInRange,
   calculateZibaoSettlementStatus,
   visibleSelectionIds,
@@ -115,5 +121,126 @@ describe('applySettlementUndo', () => {
     expect(restored).toHaveLength(2)
     expect(restored.find(item => item.id === '1')).toMatchObject({ settlement_group_id: null, settled_at: null, settled_amount: null })
     expect(restored.find(item => item.id === '3')?.settlement_group_id).toBe('group-2')
+  })
+})
+
+
+describe('visible cash flow', () => {
+  it('totals actual expense and income separately, excluding both transfer representations', () => {
+    expect(calculateVisibleCashflow([
+      entry('1', 120), entry('2', -70), entry('3', 50, 'zibao'),
+      entry('4', 300, 'transfer'), entry('5', -300, 'transfer'),
+      { ...entry('6', 999), note: '[轉帳] old' }
+    ])).toEqual({ expense: 170, income: 70 })
+  })
+  it('returns zero amounts for an empty filtered list', () => {
+    expect(calculateVisibleCashflow([])).toEqual({ expense: 0, income: 0 })
+  })
+})
+
+describe('account filter', () => {
+  it('selects exactly one account even when names overlap', () => {
+    expect(matchesAccountFilter('a','id:a',['a','a-copy'])).toBe(true)
+    expect(matchesAccountFilter('a-copy','id:a',['a','a-copy'])).toBe(false)
+  })
+  it('includes missing or removed accounts only under unassigned or all', () => {
+    expect(matchesAccountFilter(null,'unassigned',['a'])).toBe(true)
+    expect(matchesAccountFilter('removed','unassigned',['a'])).toBe(true)
+    expect(matchesAccountFilter('a','unassigned',['a'])).toBe(false)
+    expect(matchesAccountFilter('removed','id:removed',['a'])).toBe(false)
+    expect(matchesAccountFilter(null,'all',[])).toBe(true)
+  })
+})
+
+
+describe('selected visible cashflow', () => {
+  it('intersects selection with visible results and excludes transfers', () => {
+    expect(calculateSelectedCashflow([
+      entry('expense', 120), entry('income', -70), entry('not-selected', 999),
+      entry('transfer', 1000, 'transfer'),
+    ], new Set(['expense', 'income', 'transfer', 'hidden']))).toEqual({ expense: 120, income: 70 })
+  })
+  it('returns zero for a cleared selection', () => {
+    expect(calculateSelectedCashflow([entry('1', 120)], new Set())).toEqual({ expense: 0, income: 0 })
+  })
+})
+
+describe('absolute transaction amount range', () => {
+  it('includes both boundaries including income', () => {
+    const range = parseAmountRange('100', '500')
+    expect([99,100,500,501,-500].filter(amount => matchesAmountRange(amount,range))).toEqual([100,500,-500])
+  })
+  it('accepts zero and open endpoints', () => {
+    expect(matchesAmountRange(0,parseAmountRange('','0'))).toBe(true)
+    expect(matchesAmountRange(-100,parseAmountRange('100',''))).toBe(true)
+    expect(matchesAmountRange(50,parseAmountRange('100',''))).toBe(false)
+  })
+  it('invalid syntax or reversed bounds never broadens results', () => {
+    for (const bounds of [['500','100'],['-5',''],['1e3',''],['1.999',''],['abc',''],['999999999999999999','']]) {
+      const range = parseAmountRange(bounds[0]!,bounds[1]!)
+      expect(range.valid).toBe(false)
+      expect(matchesAmountRange(100,range)).toBe(false)
+    }
+  })
+})
+
+
+describe('net cash flow', () => {
+  it('uses income less expense and preserves negative values', () => {
+    expect(getCashflowNet({ expense: 820, income: 1000 })).toBe(180)
+    expect(getCashflowNet({ expense: 700, income: 0 })).toBe(-700)
+    expect(getCashflowNet({ expense: 0, income: 0 })).toBe(0)
+  })
+})
+
+describe('compound transaction search', () => {
+  const fields = ['午餐', '現金', '2026-12-27', '260', '支出']
+  it('matches terms across separate fields and normalized full-width digits', () => {
+    expect(matchesTransactionSearch('午餐 ２６０', fields)).toBe(true)
+    expect(matchesTransactionSearch('260 現金', fields)).toBe(true)
+  })
+  it('requires every term and accepts an ISO date', () => {
+    expect(matchesTransactionSearch('午餐 收入', fields)).toBe(false)
+    expect(matchesTransactionSearch('2026-12-27 午餐', fields)).toBe(true)
+  })
+  it('handles whitespace and case consistently', () => {
+    expect(matchesTransactionSearch('  ', fields)).toBe(true)
+    expect(matchesTransactionSearch('ＣＡＦＥ   260', ['Cafe', '260'])).toBe(true)
+  })
+})
+
+describe('calendar interval navigation', () => {
+  it('shifts inclusive ranges without dropping or overlapping days', () => {
+    expect(shiftDateRange('2026-12-23','2026-12-25',1)).toEqual({start:'2026-12-26',end:'2026-12-28'})
+    expect(shiftDateRange('2026-12-23','2026-12-25',-1)).toEqual({start:'2026-12-20',end:'2026-12-22'})
+  })
+  it('handles year boundaries and leap dates', () => {
+    expect(shiftDateRange('2026-12-31','2026-12-31',1)).toEqual({start:'2027-01-01',end:'2027-01-01'})
+    expect(shiftDateRange('2028-02-28','2028-02-28',1)).toEqual({start:'2028-02-29',end:'2028-02-29'})
+  })
+  it('rejects reversed and impossible dates; permits open-ended filters but not shifts', () => {
+    expect(dateRangeIsValid('2026-12-25','2026-12-23')).toBe(false)
+    expect(dateRangeIsValid('2026-02-30','')).toBe(false)
+    expect(dateRangeIsValid('2026-12-25','')).toBe(true)
+    expect(shiftDateRange('2026-12-25','',1)).toBeNull()
+  })
+})
+
+describe('compareCashflow', () => {
+  it('calculates current less prior per metric and preserves sign of net flow', () => {
+    expect(compareCashflow({expense:700,income:0},{expense:0,income:1000}).map(x=>x.delta)).toEqual([700,-1000,-1700])
+  })
+  it('handles empty prior and transfers without dividing by zero', () => {
+    const current = calculateVisibleCashflow([entry('1',500,'transfer'), entry('2',110)])
+    expect(compareCashflow(current,{expense:0,income:0}).map(x=>x.delta)).toEqual([110,0,-110])
+  })
+})
+
+describe('signedDeltaWidth', () => {
+  it('uses equal scale for positive and negative differences', () => {
+    expect(signedDeltaWidth(-1700,[700,-1000,-1700])).toBe(50)
+    expect(signedDeltaWidth(700,[700,-1000,-1700])).toBeCloseTo(20.588,2)
+    expect(signedDeltaWidth(0,[0,0])).toBe(0)
+    expect(signedDeltaWidth(NaN,[10])).toBe(0)
   })
 })

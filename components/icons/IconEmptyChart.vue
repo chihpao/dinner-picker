@@ -23,12 +23,7 @@
   height: 100%;
 }
 .cursed-eye {
-  animation: eyePulse 6s infinite;
+  animation: none;
   transform-origin: 32px 18px;
-}
-@keyframes eyePulse {
-  0%, 90% { transform: scaleY(0.1); opacity: 0.2; }
-  95% { transform: scaleY(1); opacity: 0.8; }
-  100% { transform: scaleY(0.1); opacity: 0.2; }
 }
 </style>

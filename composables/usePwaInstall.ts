@@ -11,7 +11,7 @@ export function usePwaInstall() {
         if (!import.meta.client) return
 
         try {
-            const res = await fetch('/dinner-picker/manifest.webmanifest')
+            const res = await fetch(new URL('manifest.webmanifest', document.baseURI.replace(/(\/dinner-?picker\/).*/, '$1')))
             manifestStatus.value = res.ok ? 'OK' : `Error ${res.status}`
         } catch (err: any) {
             manifestStatus.value = `Fetch Fail: ${err.message}`

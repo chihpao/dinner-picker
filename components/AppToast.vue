@@ -123,7 +123,7 @@ const { toasts, removeToast } = useToast()
 .toast-item.success .toast-icon {
   color: #a78bfa;
   filter: drop-shadow(0 0 5px rgba(124, 58, 237, 0.5));
-  animation: pulseCursedEnergy 1.5s infinite alternate;
+  animation: none;
 }
 
 .toast-item.danger {
@@ -177,21 +177,11 @@ const { toasts, removeToast } = useToast()
   text-shadow: 0 2px 4px rgba(0,0,0,0.8);
 }
 
-@keyframes pulseCursedEnergy {
-  0% { filter: drop-shadow(0 0 2px currentColor); transform: scale(0.95); }
-  100% { filter: drop-shadow(0 0 8px currentColor); transform: scale(1.05); }
-}
-
 .toast-enter-active {
   transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  animation: toastBlackFlash 0.4s ease-out;
+  animation: none;
 }
 
-@keyframes toastBlackFlash {
-  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.8), 0 10px 30px rgba(0, 0, 0, 0.6); }
-  30% { box-shadow: 0 0 20px 4px rgba(168, 85, 247, 0.6), 0 10px 30px rgba(0, 0, 0, 0.6); }
-  100% { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); }
-}
 .toast-leave-active {
   transition: all 0.2s ease-in;
 }

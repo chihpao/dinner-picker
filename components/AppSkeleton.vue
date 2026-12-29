@@ -36,12 +36,7 @@ const style = computed(() => ({
   background: radial-gradient(circle, rgba(147, 51, 234, 0.4) 0%, transparent 60%);
   transform: translate(-50%, -50%) scale(0);
   border-radius: 50%;
-  animation: domainExpansionRipple 1.5s cubic-bezier(0.19, 1, 0.22, 1) infinite;
-}
-
-@keyframes domainExpansionRipple {
-  0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
-  100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; }
+  animation: none;
 }
 
 .circle { border-radius: 50%; }

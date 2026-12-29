@@ -16,6 +16,21 @@ export const isTransferLike = (entry: Pick<ExpenseLogicEntry, 'sub_type' | 'note
   return Boolean(entry.note?.includes('[轉帳]'))
 }
 
+/** Cash-flow totals for visible transactions, not personal share or account balance. */
+export const calculateVisibleCashflow = <T extends ExpenseLogicEntry>(entries: T[]) =>
+  entries.reduce((totals, entry) => {
+    if (isTransferLike(entry)) return totals
+    if (entry.amount > 0) totals.expense += entry.amount
+    if (entry.amount < 0) totals.income += Math.abs(entry.amount)
+    return totals
+  }, { expense: 0, income: 0 })
+
+export const getCashflowNet = (totals: {expense: number; income: number}) => totals.income - totals.expense
+
+/** Actual cash flow from selected visible transactions only. */
+export const calculateSelectedCashflow = <T extends ExpenseLogicEntry>(visible: T[], selected: ReadonlySet<string>) =>
+  calculateVisibleCashflow(visible.filter(entry => selected.has(entry.id)))
+
 export const allocateHalfShares = <T extends ExpenseLogicEntry>(entries: T[]) => {
   const eligible = entries
     .filter(entry => entry.amount > 0)
@@ -134,4 +149,55 @@ export const applySettlementUndo = <T extends ExpenseLogicEntry>(entries: T[], g
     result.push(entry)
     return result
   }, [])
+}
+
+/** Filter by exact account identity, including records whose account is missing. */
+export const matchesAccountFilter = (accountId: string | null | undefined, filter: string, knownIds: readonly string[]) =>
+  filter === 'all' || (filter === 'unassigned' ? !accountId || !knownIds.includes(accountId) : filter === 'id:' + accountId && knownIds.includes(accountId || ''))
+
+/** Inclusive absolute amount bounds, with blank endpoints open; invalid input never broadens results. */
+export const parseAmountRange = (minimum: string, maximum: string) => {
+  const parse = (value: string) => value.trim() === '' ? null : /^\d+(?:\.\d{1,2})?$/.test(value.trim()) && Number.isFinite(Number(value)) && Number(value) <= Number.MAX_SAFE_INTEGER ? Number(value) : NaN
+  const min = parse(minimum)
+  const max = parse(maximum)
+  const valid = !Number.isNaN(min) && !Number.isNaN(max) && (min === null || max === null || min <= max)
+  return { min, max, valid }
+}
+export const matchesAmountRange = (amount: number, range: ReturnType<typeof parseAmountRange>) =>
+  range.valid && Number.isFinite(amount) && (range.min === null || Math.abs(amount) >= range.min) && (range.max === null || Math.abs(amount) <= range.max)
+
+/** Each space-separated term must occur in at least one visible transaction field. */
+export const matchesTransactionSearch = (query: string, fields: readonly string[]) => {
+  const normalize = (value: string) => value.normalize('NFKC').toLocaleLowerCase()
+  const terms = normalize(query).trim().split(/\s+/u).filter(Boolean)
+  const searchable = fields.map(normalize)
+  return terms.every(term => searchable.some(field => field.includes(term)))
+}
+
+/** Shift an inclusive calendar-date interval without daylight-saving or timezone drift. */
+export const dateRangeIsValid = (start: string, end: string) => {
+  const validDate = (value: string) => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value)
+  return validDate(start) && validDate(end) && (!start || !end || start <= end)
+}
+export const shiftDateRange = (start: string, end: string, direction: -1 | 1) => {
+  if (!start || !end || !dateRangeIsValid(start,end)) return null
+  const day = 86400000
+  const offset = (Date.parse(end) - Date.parse(start) + day) * direction
+  const shifted = [start,end].map(value => new Date(Date.parse(value) + offset).toISOString().slice(0,10))
+  if (!dateRangeIsValid(shifted[0]!, shifted[1]!)) return null
+  return { start: shifted[0]!, end: shifted[1]! }
+}
+
+/** Difference is current minus previous, without claiming a change percentage when prior is zero. */
+export const compareCashflow = (current: { expense: number; income: number }, prior: { expense: number; income: number }) =>
+  ([{ key:'expense', label:'支出', current:current.expense, prior:prior.expense },
+    { key:'income', label:'收入', current:current.income, prior:prior.income },
+    { key:'net', label:'淨流量', current:getCashflowNet(current), prior:getCashflowNet(prior) }])
+    .map(row => ({...row, delta:row.current-row.prior}))
+
+/** Common signed difference scale; no divide-by-zero or misleading per-row scaling. */
+export const signedDeltaWidth = (delta: number, deltas: readonly number[]) => {
+  const max = Math.max(0, ...deltas.map(value => Math.abs(value)))
+  return max > 0 && Number.isFinite(max) && Number.isFinite(delta)
+    ? Math.min(50, Math.abs(delta) / max * 50) : 0
 }

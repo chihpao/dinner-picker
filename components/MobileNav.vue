@@ -91,20 +91,11 @@ import IconBank from '~/components/icons/IconBank.vue'
 .nav-item.active .icon-box {
   color: var(--primary-light);
   filter: drop-shadow(0 0 8px rgba(147, 51, 234, 0.7));
-  animation: glitch 250ms cubic-bezier(0, 1, 0, 1);
+  animation: none;
 }
 
 .nav-item:active {
   transform: scale(0.95);
-}
-
-@keyframes glitch {
-  0% { transform: translate(0) skewX(0); filter: drop-shadow(0 0 10px #9333EA); }
-  20% { transform: translate(-4px, 2px) skewX(20deg); filter: drop-shadow(4px 0 0 #9333EA); color: #22D3EE; }
-  40% { transform: translate(4px, -2px) skewX(-20deg); filter: drop-shadow(-4px 0 0 #E53E3E); color: #FFFFFF; }
-  60% { transform: translate(-2px, 0) skewX(10deg); filter: drop-shadow(2px 0 0 #9333EA); color: #E53E3E; }
-  80% { transform: translate(2px, -2px) skewX(-10deg); filter: drop-shadow(-2px 0 0 #E53E3E); color: #9333EA; }
-  100% { transform: translate(0) skewX(0); filter: drop-shadow(0 0 10px #9333EA); }
 }
 
 @media (max-width: 400px) {

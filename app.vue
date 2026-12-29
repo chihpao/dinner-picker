@@ -7,7 +7,7 @@
 
 <script setup lang="ts">
 import { usePwaInstall } from '~/composables/usePwaInstall'
-import { ref, onMounted, computed } from 'vue'
+import { computed } from 'vue'
 
 useHead({
   meta: [
@@ -22,15 +22,10 @@ useHead({
 const { initPwaListener } = usePwaInstall()
 
 const config = useRuntimeConfig()
-const randomNum = ref(1)
-
-onMounted(() => {
-  randomNum.value = Math.floor(Math.random() * 3) + 1
-})
 
 const bgStyle = computed(() => {
   const base = config.app.baseURL === '/' ? '' : config.app.baseURL
-  const path = `${base}/portrait0${randomNum.value}.jpg`.replace(/\/\//g, '/')
+  const path = `${base}/portrait01.jpg`.replace(/\/\//g, '/')
   return { backgroundImage: `url('${path}')` }
 })
 </script>
@@ -44,9 +39,9 @@ const bgStyle = computed(() => {
   background-size: cover;
   background-position: center top;
   background-repeat: no-repeat;
-  opacity: 0.15;
+  opacity: 0.08;
   mix-blend-mode: luminosity;
-  transition: background-image 0.5s ease-in-out;
+  transition: none;
 }
 
 @media (min-width: 721px) {

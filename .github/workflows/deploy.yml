@@ -20,10 +20,13 @@ jobs:
       - name: Generate Static Site
         run: npm run generate
 
+      - name: Stage public files without local profile
+        run: rsync -a --exclude=/profile.json .output/public/ "$RUNNER_TEMP/pages/"
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./.output/public
+          path: ${{ runner.temp }}/pages
 
   deploy:
     needs: build

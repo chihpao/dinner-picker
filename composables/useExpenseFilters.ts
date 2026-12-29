@@ -23,14 +23,6 @@ export const useExpenseFilters = () => {
         filterSettlement.value = 'all'
     }
 
-    const setBudgetFilter = (category: string, start: string, end: string) => {
-        resetFilters()
-        filterCategory.value = category
-        startDate.value = start
-        endDate.value = end
-        filterType.value = 'expense'
-    }
-
     const hasActiveFilters = computed(() => {
         return searchQuery.value !== '' ||
                filterType.value !== 'all' ||
@@ -54,7 +46,6 @@ export const useExpenseFilters = () => {
         endDate,
         filterSettlement,
         resetFilters,
-        setBudgetFilter,
         hasActiveFilters
     }
 }

@@ -19,14 +19,10 @@ const { syncPending } = expensesStore
 const accountsStore = useAccountsStore()
 const { pendingCount: accountPendingCount, syncing: accountsSyncing, lastSyncError: accountSyncError } = storeToRefs(accountsStore)
 const { syncPending: syncPendingAccounts } = accountsStore
-const budgetStore = useBudgetStore()
-const { pendingCount: budgetPendingCount, syncing: budgetSyncing, lastSyncError: budgetSyncError } = storeToRefs(budgetStore)
-const { syncPending: syncPendingBudgets } = budgetStore
-
-const combinedPendingCount = computed(() => pendingCount.value + accountPendingCount.value + budgetPendingCount.value)
+const combinedPendingCount = computed(() => pendingCount.value + accountPendingCount.value)
 const isOnline = ref(true)
-const isSyncing = computed(() => syncing.value || accountsSyncing.value || budgetSyncing.value)
-const combinedError = computed(() => lastSyncError.value || accountSyncError.value || budgetSyncError.value)
+const isSyncing = computed(() => syncing.value || accountsSyncing.value)
+const combinedError = computed(() => lastSyncError.value || accountSyncError.value)
 const visible = computed(() => !isOnline.value || isSyncing.value || combinedPendingCount.value > 0 || Boolean(combinedError.value))
 const hasPermanentError = computed(() => Boolean(combinedError.value) && combinedPendingCount.value === 0)
 const message = computed(() => {
@@ -37,7 +33,7 @@ const message = computed(() => {
 })
 
 const retry = async () => {
-  await Promise.all([syncPending(), syncPendingAccounts(), syncPendingBudgets()])
+  await Promise.all([syncPending(), syncPendingAccounts()])
 }
 
 const handleOnline = () => {

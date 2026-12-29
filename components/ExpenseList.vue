@@ -4,13 +4,12 @@
       <div class="toolbar-primary">
         <label class="search-box">
           <span class="sr-only">搜尋記帳紀錄</span>
-          <input v-model.trim="searchQuery" type="search" placeholder="搜尋備註、帳戶、日期或金額" aria-describedby="transaction-search-help">
+          <input v-model.trim="searchQuery" type="search" placeholder="搜尋備註、帳戶、日期或金額">
         </label>
         <button ref="filterToggleRef" class="btn filter-toggle" type="button" @click="filtersExpanded = !filtersExpanded" :aria-expanded="filtersExpanded">
           篩選<span v-if="hasActiveFilters" class="active-filter-dot"></span>
         </button>
       </div>
-      <p id="transaction-search-help" class="search-help">可用空格組合條件，例如：午餐 260</p>
       <div class="quick-filters" aria-label="快速篩選">
         <button type="button" :class="{ active: quickRange === 'week' }" :aria-pressed="quickRange === 'week'" @click="setQuickRange('week')">本週</button>
         <button type="button" :class="{ active: quickRange === 'month' }" :aria-pressed="quickRange === 'month'" @click="setQuickRange('month')">本月</button>
@@ -1209,7 +1208,6 @@ defineExpose({ openBulkDelete, openSettleModal })
   gap: 8px;
 }
 
-.search-help { margin: 0; color: var(--ink-light); font-size: 13px; line-height: 1.45; }
 
 .quick-filters {
   display: flex;

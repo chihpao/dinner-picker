@@ -59,7 +59,6 @@
             />
           </div>
         </section>
-        <MiniBudget />
       </div>
     </main>
     <RestaurantManager v-model:open="managerOpen" />

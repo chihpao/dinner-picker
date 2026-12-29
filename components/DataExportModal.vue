@@ -13,7 +13,7 @@
           <p class="export-description">檔案只會下載到目前裝置，不會上傳到其他服務。</p>
           <button class="export-option" type="button" @click="exportJson">
             <strong>完整 JSON 備份</strong>
-            <span>包含 {{ entries.length }} 筆交易、{{ accounts.length }} 個帳戶與 {{ budgetRules.length }} 筆預算規則</span>
+            <span>包含 {{ entries.length }} 筆交易與 {{ accounts.length }} 個帳戶</span>
           </button>
           <button class="export-option" type="button" @click="exportCsv">
             <strong>交易 CSV</strong>
@@ -34,7 +34,6 @@ const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 const { entries } = storeToRefs(useExpensesStore())
 const { accounts } = storeToRefs(useAccountsStore())
-const { budgetRules } = storeToRefs(useBudgetStore())
 const close = () => emit('update:open', false)
 const dialogOpen = computed(() => props.open)
 const { dialogRef } = useDialogAccessibility(dialogOpen, close)
@@ -52,11 +51,10 @@ const download = (content: string, type: string, filename: string) => {
 
 const exportJson = () => {
   const backup = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     expenses: entries.value,
     accounts: accounts.value,
-    budgetRules: budgetRules.value,
   }
   download(JSON.stringify(backup, null, 2), 'application/json;charset=utf-8', `dinner-picker-backup-${fileDate()}.json`)
 }

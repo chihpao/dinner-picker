@@ -11,8 +11,8 @@
 ## Use This Skill When
 
 - 需要先掃描專案再提出 UI/UX 或功能建議。
-- 修改餐廳推薦、記帳、預算、帳戶、PWA 或導覽。
-- 調整 `ExpenseForm`, `ExpenseList`, `ExpenseSummary`, `BudgetPanel`, `AccountPanel`。
+- 修改餐廳推薦、記帳、消費洞察、帳戶、PWA 或導覽。
+- 調整 `ExpenseForm`, `ExpenseList`, `ExpenseSummary`, `ExpenseInsights`, `AccountPanel`。
 - 觸及 `sub_type`, `zibao`, `zi`, `transfer`, settlement 或帳戶餘額。
 - 排查 localStorage、pending queue、Supabase 同步或 GitHub Pages 部署。
 - 更新本專案的架構與維護文件。
@@ -43,9 +43,9 @@
 - Restaurant：`pages/index.vue`, `RestaurantCard.vue`, `RestaurantManager.vue`, `stores/restaurants.ts`, `public/restaurants.json`, `public/drinks.json`
 - Entry：`pages/total/entry.vue`, `ExpenseForm.vue`, `stores/expenses.ts`
 - Overview：`pages/total/index.vue`, `ExpenseSummary.vue`, `ExpenseInsights.vue`, `ExpenseList.vue`, `ExpenseEditModal.vue`, `DataExportModal.vue`
-- Budget：`BudgetPanel.vue`, `MiniBudget.vue`, `stores/budget.ts`
+- 消費洞察：由總覽工具列開啟 `ExpenseInsights.vue`
 - Accounts：`pages/total/accounts.vue`, `pages/total/add-account.vue`, `AccountPanel.vue`, `stores/accounts.ts`
-- Sync：`AppSyncStatus.vue`, expenses/accounts/budget pending queues, `useSupabase.ts`
+- Sync：`AppSyncStatus.vue`, expenses/accounts pending queues, `useSupabase.ts`
 - PWA：`nuxt.config.ts`, `PwaInstallPrompt.vue`, `usePwaInstall.ts`, `pwa-init.client.ts`
 
 ## Non-Negotiable Invariants

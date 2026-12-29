@@ -33,9 +33,9 @@ npm run generate
 
 | 路由 | 頁面 | 主要組件 | 用途 |
 |---|---|---|---|
-| `/` | `pages/index.vue` | `RestaurantCard`, `RestaurantManager`, `MiniBudget` | 餐廳／飲料清單、收藏／排除管理與隨機推薦 |
+| `/` | `pages/index.vue` | `RestaurantCard`, `RestaurantManager` | 餐廳／飲料清單、收藏／排除管理與隨機推薦 |
 | `/total/entry` | `pages/total/entry.vue` | `ExpenseForm` | 支出、收入與帳戶轉帳 |
-| `/total` | `pages/total/index.vue` | `ExpenseSummary`, `ExpenseInsights`, `BudgetPanel`, `ExpenseList`, `DataExportModal` | 統計、洞察、預算、搜尋、篩選、重複記帳、批次修改／刪除、匯出與結算 |
+| `/total` | `pages/total/index.vue` | `ExpenseSummary`, `ExpenseInsights`, `ExpenseList`, `DataExportModal` | 統計、消費洞察彈窗、搜尋、篩選、重複記帳、批次修改／刪除、匯出與結算 |
 | `/total/accounts` | `pages/total/accounts.vue` | `AccountPanel` | 帳戶餘額、編輯與刪除 |
 | `/total/add-account` | `pages/total/add-account.vue` | 表單頁 | 新增銀行、現金或信用卡帳戶 |
 
@@ -48,7 +48,6 @@ npm run generate
 - `stores/auth.ts`：Google OAuth、session 初始化、登出清理。
 - `stores/expenses.ts`：記帳 CRUD、轉帳成對操作、孜保結算、摘要、local cache、pending queue、Supabase 同步。
 - `stores/accounts.ts`：帳戶 CRUD、local cache、pending queue、Supabase 同步。
-- `stores/budget.ts`：預算規則 CRUD、個人實際支出進度、local cache、pending queue、Supabase 同步。
 - `stores/restaurants.ts`：讀取內建 JSON、管理裝置上的自訂／收藏／排除清單，並避開最近三次推薦。
 
 ### 4.2 共用邏輯
@@ -64,14 +63,14 @@ npm run generate
 
 ### 4.3 全域殼層
 
-- `layouts/default.vue`：啟動 auth、餐廳、支出、預算載入，組合桌面側欄、手機導覽、toast、同步狀態與 PWA prompt。
-- `AppSyncStatus.vue`：合併支出、帳戶、預算的離線與 pending 狀態，可手動重試。
+- `layouts/default.vue`：啟動 auth、餐廳與支出載入，組合桌面側欄、手機導覽、toast、同步狀態與 PWA prompt。
+- `AppSyncStatus.vue`：合併支出與帳戶的離線與 pending 狀態，可手動重試。
 - `AppSuccessAnimation.vue`：新增記帳成功回饋。
 - `plugins/pwa-init.client.ts`：註冊 PWA install listener；不要重複建立第二套 listener。
 
 ## 5. 資料流不可破壞
 
-支出、帳戶與預算均採 optimistic local-first 流程：
+支出與帳戶均採 optimistic local-first 流程：
 
 1. 使用者操作後先更新 Pinia state。
 2. 寫入該使用者範圍的 localStorage cache。
@@ -92,7 +91,7 @@ npm run generate
 ## 6. 記帳與帳戶規則
 
 - `ExpenseEntry.amount > 0` 代表支出，`amount < 0` 代表收入。
-- 支出類別只有 `food`, `misc`, `entertainment`, `tobacco`, `saving`；新增類別前需同步評估既有資料、篩選與預算。
+- 支出類別只有 `food`, `misc`, `entertainment`, `tobacco`, `saving`；新增類別前需同步評估既有資料、篩選與洞察。
 - 轉帳建立一正一負兩筆紀錄，共用 `transfer_group_id`；列表視覺上折疊成一筆交易。
 - 轉帳編輯只能改日期與絕對金額，兩筆必須成對更新；刪除也必須成對執行。
 - 帳戶餘額由期初值與所有關聯記帳推導；銀行／現金與信用卡使用不同顯示語意。
@@ -125,7 +124,7 @@ npm run generate
 
 ### 7.3 表單與列表
 
-- subtype 選項只在支出且非轉帳時顯示：一般／孜保平分／保代墊。
+- subtype 選項只在支出且非轉帳時顯示：一般／孜保平分／保代墊，使用同列文字選項及選中底線。
 - 轉帳模式不顯示 subtype，永遠寫入 `'transfer'`。
 - 收入不顯示 subtype，寫入 `'general'`。
 - reset 後 subtype 回到 `'general'`。
@@ -140,7 +139,7 @@ npm run generate
 - 孜保模式強制鎖定週，不得增加月或年。
 - 孜保原始支出全部加總後除以 2 並四捨五入，不是逐筆任意四捨五入，也不是除以天數。
 - 奇數餘額依日期、建立時間、id 的固定順序分配，確保結果可重現。
-- 個人預算支出：一般支出全額 + 孜保個人分攤；保代墊與轉帳不算個人消費。
+- 洞察的個人支出：一般支出全額 + 孜保個人分攤；保代墊與轉帳不算個人消費。
 - 未結算應收：孜保平分後的另一半 + 保代墊全額。
 - 結算不得改寫原始支出金額、日期、帳戶或 subtype。
 - 結算在原始支出寫入 `settlement_group_id`, `settled_at`, `settled_amount`，並在實際收款日新增負數的一般收入。
@@ -223,7 +222,7 @@ npm run generate
 
 - `/` 餐廳／飲料切換、隨機推薦、外部訂購連結。
 - `/total/entry` 支出／收入／轉帳切換、草稿、快速輸入、連續記帳。
-- `/total` 統計／預算切換、搜尋、快速篩選、排序、編輯、批次刪除、孜保結算。
+- `/total` 統計、消費洞察開關、搜尋、快速篩選、排序、編輯、批次刪除、孜保結算。
 - `/total/accounts` 銀行／現金／信用卡語意、刪除影響提示、未指定帳戶。
 - 360px 無水平溢出，底部導覽不遮住最後內容。
 - 721px 上方只有桌面側欄，手機導覽隱藏。

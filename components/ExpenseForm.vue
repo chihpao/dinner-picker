@@ -72,20 +72,13 @@
         </div>
       </div>
 
-      <div v-if="form.type === 'expense'" class="subtype-toggle-row">
-        <button
-          v-for="option in subTypeOptions"
-          :key="option.value"
-          type="button"
-          class="subtype-pill"
-          :class="{ active: form.sub_type === option.value }"
-          @click="form.sub_type = option.value"
-        >
-          <span class="subtype-pill-indicator"></span>
-          <span class="subtype-pill-label">{{ option.label }}</span>
-          <small>{{ option.hint }}</small>
-        </button>
-      </div>
+      <fieldset v-if="form.type === 'expense'" class="subtype-toggle-row">
+        <legend class="sr-only">支出類型</legend>
+        <label v-for="option in subTypeOptions" :key="option.value" class="subtype-option">
+          <input v-model="form.sub_type" class="sr-only" type="radio" name="expense-subtype" :value="option.value">
+          <span>{{ option.label }}</span>
+        </label>
+      </fieldset>
 
       <div class="date-row">
         <input aria-label="記帳日期" class="input date-input" type="date" v-model="form.date" required>
@@ -252,10 +245,10 @@ const dateChips = [
   { days: 1, label: '昨天' },
   { days: 2, label: '前天' },
 ]
-const subTypeOptions: { value: Exclude<ExpenseSubType, 'transfer'>, label: string, hint: string }[] = [
-  { value: 'general', label: '一般', hint: '自己負擔' },
-  { value: 'zibao', label: '孜保平分', hint: '兩人各半' },
-  { value: 'zi', label: '保代墊', hint: '全額應收' },
+const subTypeOptions: { value: Exclude<ExpenseSubType, 'transfer'>, label: string }[] = [
+  { value: 'general', label: '一般' },
+  { value: 'zibao', label: '孜保平分' },
+  { value: 'zi', label: '保代墊' },
 ]
 
 const form = reactive({
@@ -576,64 +569,43 @@ const handleSubmit = async () => {
 }
 
 .subtype-toggle-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px clamp(14px, 4vw, 24px);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.subtype-pill {
+.subtype-option {
   display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-height: 40px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.05);
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  font-family: var(--font-pixel);
-  font-size: 13px;
+}
+
+.subtype-option span {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 4px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-light);
+  font-size: 14px;
   font-weight: 600;
-  color: var(--ink-light);
-  letter-spacing: 0.04em;
 }
 
-.subtype-pill small {
-  color: var(--ink-light);
-  font-family: var(--font-sans);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0;
+.subtype-option:hover span {
+  color: var(--ink);
 }
 
-.subtype-pill:hover {
-  border-color: rgba(147, 51, 234, 0.3);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.subtype-pill.active {
-  border-color: var(--primary-light);
-  background: rgba(88, 28, 135, 0.2);
+.subtype-option input:checked + span {
+  border-bottom-color: var(--primary-light);
   color: var(--primary-light);
-  box-shadow: 0 2px 8px rgba(147, 51, 234, 0.25);
 }
 
-.subtype-pill-indicator {
-  display: block;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-sm);
-  background: var(--border);
-  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-  flex-shrink: 0;
-}
-
-.subtype-pill.active .subtype-pill-indicator {
-  background: var(--primary-light);
-  box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.2);
+.subtype-option input:focus-visible + span {
+  outline: 2px solid var(--primary-light);
+  outline-offset: 2px;
 }
 
 .type-toggle-wrapper {

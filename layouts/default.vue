@@ -22,7 +22,6 @@ import PwaInstallPrompt from '~/components/PwaInstallPrompt.vue'
 const auth = useAuthStore()
 const restaurants = useRestaurantsStore()
 const expenses = useExpensesStore()
-const budget = useBudgetStore()
 const { initSwipe, destroySwipe } = useSwipeNavigation()
 const { isCollapsed } = useSidebar()
 
@@ -41,7 +40,6 @@ onUnmounted(() => {
 watch(() => auth.user, () => {
   if (auth.user) {
     expenses.loadEntries()
-    budget.loadBudgetRules()
   }
 }, { immediate: true })
 </script>

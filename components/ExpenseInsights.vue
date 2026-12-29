@@ -1,42 +1,47 @@
 <template>
-  <section v-if="entries.length" class="insights-section" aria-labelledby="insights-title">
-    <div class="insights-heading">
-      <div>
-        <p>Insights</p>
-        <h3 id="insights-title">本月消費洞察</h3>
+  <Teleport to="body">
+    <Transition name="fade">
+      <div v-if="open" class="insights-overlay" role="dialog" aria-modal="true" aria-labelledby="insights-title" @click.self="close">
+        <section ref="dialogRef" class="insights-sheet" tabindex="-1">
+          <header class="insights-heading">
+            <h2 id="insights-title">本月消費洞察</h2>
+            <button class="icon-btn" type="button" aria-label="關閉消費洞察" @click="close"><IconX /></button>
+          </header>
+          <template v-if="entries.length">
+            <p class="insights-date">截至 {{ todayLabel }}</p>
+            <div class="insights-grid">
+              <article class="insight-card">
+                <span>同期變化</span>
+                <strong :class="comparisonDifference > 0 ? 'danger' : 'safe'">{{ comparisonText }}</strong>
+                <small>本月 {{ formatCurrency(currentSpend) }}／上月同期 {{ formatCurrency(previousSpend) }}</small>
+              </article>
+              <article class="insight-card">
+                <span>最大支出類別</span>
+                <strong>{{ topCategoryLabel }}</strong>
+                <small>{{ topCategory ? formatCurrency(topCategory.amount) : '本月尚無分類支出' }}</small>
+              </article>
+            </div>
+          </template>
+          <p v-else class="insights-date">還沒有記帳紀錄。</p>
+        </section>
       </div>
-      <span>截至 {{ todayLabel }}</span>
-    </div>
-    <div class="insights-grid">
-      <article class="insight-card">
-        <span>同期變化</span>
-        <strong :class="comparisonDifference > 0 ? 'danger' : 'safe'">{{ comparisonText }}</strong>
-        <small>本月 {{ formatCurrency(currentSpend) }}／上月同期 {{ formatCurrency(previousSpend) }}</small>
-      </article>
-      <article class="insight-card">
-        <span>最大支出類別</span>
-        <strong>{{ topCategoryLabel }}</strong>
-        <small>{{ topCategory ? formatCurrency(topCategory.amount) : '本月尚無分類支出' }}</small>
-      </article>
-      <article class="insight-card">
-        <span>最吃緊預算</span>
-        <strong :class="budgetRisk?.progress.status">{{ budgetRiskText }}</strong>
-        <small>{{ budgetRiskDetail }}</small>
-      </article>
-    </div>
-  </section>
+    </Transition>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
+import IconX from '~/components/icons/IconX.vue'
 import { EXPENSE_CATEGORIES } from '~/stores/expenses'
 import { calculateCategoryPersonalSpend, calculatePersonalSpendInRange } from '~/utils/expenseLogic'
 
+const props = defineProps<{ open: boolean }>()
+const emit = defineEmits<{ 'update:open': [value: boolean] }>()
+const close = () => emit('update:open', false)
+const { dialogRef } = useDialogAccessibility(toRef(props, 'open'), close)
+
 const expensesStore = useExpensesStore()
 const { entries } = storeToRefs(expensesStore)
-const budgetStore = useBudgetStore()
-const { activeBudgets } = storeToRefs(budgetStore)
-const { getRuleProgress } = budgetStore
 const today = new Date()
 const currentStart = toISODate(new Date(today.getFullYear(), today.getMonth(), 1))
 const currentEnd = toISODate(today)
@@ -62,60 +67,51 @@ const topCategoryLabel = computed(() => {
   if (topCategory.value.category === 'uncategorized') return '未分類'
   return EXPENSE_CATEGORIES.find(category => category.value === topCategory.value?.category)?.label ?? topCategory.value.category
 })
-
-const budgetRisk = computed(() => activeBudgets.value.map(rule => ({ rule, progress: getRuleProgress(rule) })).sort((a, b) => b.progress.rawPercent - a.progress.rawPercent)[0] ?? null)
-const budgetRiskText = computed(() => {
-  if (!budgetRisk.value) return '尚未設定預算'
-  const label = budgetRisk.value.rule.category === 'all'
-    ? '全部類別'
-    : EXPENSE_CATEGORIES.find(category => category.value === budgetRisk.value?.rule.category)?.label ?? budgetRisk.value.rule.category
-  return `${label} ${budgetRisk.value.progress.rawPercent}%`
-})
-const budgetRiskDetail = computed(() => {
-  if (!budgetRisk.value) return '設定預算後會顯示最需要注意的項目'
-  const progress = budgetRisk.value.progress
-  return progress.remaining >= 0
-    ? `剩餘 ${formatCurrency(progress.remaining)}，每天可花 ${formatCurrency(progress.dailyPace)}`
-    : `已超支 ${formatCurrency(Math.abs(progress.remaining))}`
-})
 </script>
 
 <style scoped>
-.insights-section {
+.insights-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
   display: grid;
-  gap: 10px;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.insights-sheet {
+  display: grid;
+  gap: 12px;
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-glow);
 }
 
 .insights-heading {
   display: flex;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.insights-heading p,
-.insights-heading h3 {
+.insights-heading h2,
+.insights-date {
   margin: 0;
 }
 
-.insights-heading p {
-  color: var(--primary-light);
-  font-family: var(--font-pixel);
-  font-size: 10px;
-}
-
-.insights-heading h3 {
-  font-size: 15px;
-}
-
-.insights-heading > span {
+.insights-date {
   color: var(--ink-light);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .insights-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -142,16 +138,20 @@ const budgetRiskDetail = computed(() => {
   color: var(--danger);
 }
 
-.safe,
-.success {
+.safe {
   color: var(--success);
 }
 
-.warning {
-  color: var(--warning);
-}
-
 @media (max-width: 720px) {
+  .insights-overlay {
+    align-items: end;
+    padding: 0;
+  }
+
+  .insights-sheet {
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+
   .insights-grid {
     grid-template-columns: 1fr;
   }

@@ -1,6 +1,6 @@
 # AGENTS.MD - 孜保吃晚餐專案權威指南
 
-> AI agent 與維護者必須先讀本檔。更新日期：2026-08-10。
+> AI agent 與維護者必須先讀本檔。更新日期：2026-12-30。
 
 ## 1. 專案定位
 
@@ -88,6 +88,26 @@ npm run generate
 - 帳戶刪除後，既有記帳保留並由外鍵 `ON DELETE SET NULL` 轉為未指定帳戶。
 - 餐廳自訂資料使用 `dinnerPicker.directory.v1`，目前只保存在裝置 localStorage，不同步 Supabase。
 
+### 5.1 跨帳號資料共享與財務隔離原則
+
+未來若經使用者核准重新開發情侶互動功能：
+
+- 允許規劃共享：
+  - 餐廳清單
+  - 飲料店清單
+  - 雙人投票
+  - 推薦結果
+  - 使用者明確同意分享的店家資訊
+- 禁止跨帳號共享：
+  - 個人記帳
+  - 財務交易
+  - 分帳紀錄
+  - 預算
+  - 帳戶及餘額
+  - 財務統計
+
+所有財務資料必須嚴格維持使用者帳號隔離。
+
 ## 6. 記帳與帳戶規則
 
 - `ExpenseEntry.amount > 0` 代表支出，`amount < 0` 代表收入。
@@ -162,6 +182,23 @@ npm run generate
 
 不要在文件或新元件重新引入舊的白底、12px 大圓角、`#4f46e5` 主色規格。
 
+#### 最高優先級視覺與品牌定位
+
+本專案的核心視覺定位為：
+
+「咒術迴戰 × MAPPA 動畫美學 × 咒力能量 × 深色沉浸式生活管理 App」
+
+- 必須保留：
+  - 咒術迴戰主題
+  - 乙骨憂太及既有角色素材
+  - 深黑色背景與紫色咒力光效
+  - 青藍色、血紅色等既有輔助色
+  - 領域展開、咒力、術式等視覺語言
+  - 原有手機背景與桌面角色側欄
+  - 既有 Design System 與品牌辨識度
+- 允許優化範圍：可改善排版、資訊架構、操作流程、RWD、效能、可讀性及動畫細節，但必須延續原有世界觀與美術方向。
+- 禁止事項：「提升商業產品完成度」不代表允許更換品牌風格。未經使用者明確要求，不得擅自全面換膚、移除角色素材或重新定義品牌定位。
+
 ### 8.2 斷點與導覽
 
 - 主要斷點：`<=720px` 手機；`>=721px` 桌面。
@@ -172,13 +209,13 @@ npm run generate
 
 ### 8.3 核心元件
 
-- `ExpenseList.vue` 桌面為 8 欄：勾選、日期、金額、類型、類別、帳戶、備註、動作。
+- `ExpenseList.vue` 桌面為 8 欄：勾選、日期、金額、類型、類別、帳戶、備註、動作；不常駐顯示「目前篩選收支」卡片。
 - 手機列表壓成單列摘要，保留勾選、日期、類型、類別、結算狀態、備註、金額與編輯入口。
-- 單筆刪除放在編輯 modal；批次刪除由浮動 selection bar 進入確認 modal。
+- 單筆刪除放在編輯 modal；批次刪除由浮動 `selection-bar` 進入確認 modal。開啟列表彈窗（單筆編輯、批次修改、批次刪除、孜保結算）時隱藏浮動 `.selection-bar`。
 - `ExpenseForm.vue` 桌面雙欄語意、手機單欄；主要 input 高度約 44–48px。
-- `ExpenseSummary.vue` 桌面三卡，手機單欄。
+- `ExpenseSummary.vue` 在 `/total` 預設收合，點按展開；桌面三卡，手機單欄。
 - `AccountPanel.vue` 桌面卡片網格，手機單欄；編輯與刪除永遠可見。
-- modal 必須使用 `useDialogAccessibility` 維持 focus trap、Escape 與焦點還原。
+- modal 必須使用 `useDialogAccessibility` 維持 focus trap、Escape 與焦點還原；`.bottom-sheet-overlay` 採 `z-index: 1500`（高於 `MobileNav`、`selection-bar` 與 `AppSyncStatus`），`.bottom-sheet` 支援 `max-height: calc(100dvh - 24px)` 與內部捲動，`AppHeader.vue` 的 `.hero` 不設 `overflow: hidden` 以免裁切帳號下拉選單。
 
 ## 9. Icon、程式與編輯規範
 
@@ -240,3 +277,33 @@ npm run generate
 - `public/profile.json` 與 `utils/index.ts` 的 `haversine()` 是已移除距離功能的殘留，未取得清理核准前不要擅自刪除。
 - `TODO-IMAGES.md` 記錄側欄角色圖與手機背景素材的待替換項目。
 - `vue-router` 需維持與 Nuxt 相容的 v5；降回 v4 會讓 typecheck 出現 Volar route block plugin 警告。
+
+## 13. 歷史決策紀錄：未採用的改版分支
+
+- Repository：`chihpao/dinner-picker`
+- 正式分支：`main`（原始版本 Commit：`af673ac`）
+- 未採用的改版分支：`redesign/daily-life`（最終 Commit：`19c9709`）
+- 分支狀態：由 Codex Cloud 建立，目前僅確認保存在雲端工作區，尚未推送至 GitHub。地端找不到該分支時，不需要重新建立或重做。
+
+### 13.1 改版五階段歷史（全部不採用）
+
+1. `db76e57` — 全站 UI/UX 重新設計、推薦歷史、快速記帳。
+2. `f2c61fb` — 多條件推薦、餐廳連動記帳。
+3. `e6a46f2` — 同機雙人投票、共同週報、財務趨勢圖表。
+4. `d5463aa` — 跨裝置投票、餐廳及飲料店共享。
+5. `19c9709` — 本機 Supabase 雙帳號整合測試及財務隔離驗證。
+
+### 13.2 最終決定與禁令
+
+上述五個階段的改版全部不採用，僅保留歷史紀錄與技術參考價值。主要否決原因是該改版移除了原有的咒術迴戰視覺特色，改採暖棕色、杏桃色及餐飲插畫風格，嚴重偏離本專案的品牌定位。
+
+嚴格禁止自行執行以下操作：
+
+- 合併 `redesign/daily-life` 至 `main`。
+- Cherry-pick 上述任一改版 Commit。
+- 套用該分支的 SQL migration。
+- 將該分支視為最新正式版本。
+- 自行恢復或重新實作被否決的改版。
+- 刪除該分支的歷史紀錄。
+
+未來若有值得參考的功能，可先提出建議，經使用者明確核准後，再基於 `main` 正式版本並沿用既有設計系統重新設計與實作。

@@ -111,7 +111,7 @@ onUnmounted(() => document.removeEventListener('click', handleDocumentClick))
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   transition: all 0.3s var(--ease-snappy);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .hero::before {

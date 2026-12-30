@@ -125,7 +125,7 @@ body::before {
   inset: 0;
   background: rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(4px);
-  z-index: 100;
+  z-index: 1500;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -139,6 +139,8 @@ body::before {
   border: 1px solid var(--border);
   width: 100%;
   max-width: 540px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   border-radius: 0;
   clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
   padding: 16px 20px calc(24px + env(safe-area-inset-bottom));

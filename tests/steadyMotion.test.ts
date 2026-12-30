@@ -63,3 +63,32 @@ it('keeps selected-actions as three full-width tap targets on narrow screens', (
   expect(list).toMatch(/\.selection-btn\s*\{[^}]*min-height:\s*44px;[^}]*white-space:\s*nowrap;/s)
   expect(list).toMatch(/@media \(max-width: 480px\)\s*\{[\s\S]*?\.selection-actions\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/)
 })
+
+describe('overlay stacking and simplified overview', () => {
+  it('stacks bottom-sheet modals above the selection bar and allows tall sheets to scroll', () => {
+    const main = css('assets/css/main.css')
+    const list = css('components/ExpenseList.vue')
+    const overlayZ = Number(main.match(/\.bottom-sheet-overlay\s*\{[^}]*z-index:\s*(\d+)/s)?.[1])
+    const selectionZ = Number(list.match(/\.selection-bar\s*\{[^}]*z-index:\s*(\d+)/s)?.[1])
+    expect(overlayZ).toBeGreaterThanOrEqual(1500)
+    expect(overlayZ).toBeGreaterThan(selectionZ)
+    expect(main).toMatch(/\.bottom-sheet\s*\{[^}]*overflow-y:\s*auto;/s)
+  })
+
+  it('hides the selection bar while a list dialog is open and removes the redundant visible cashflow card', () => {
+    const list = css('components/ExpenseList.vue')
+    expect(list).toContain('v-if="selectedCount > 0 && !hasOpenDialog"')
+    expect(list).not.toContain('class="visible-cashflow"')
+  })
+
+  it('collapses the overview summary by default', () => {
+    const totalPage = css('pages/total/index.vue')
+    expect(totalPage).toContain('const summaryOpen = ref(false)')
+    expect(totalPage).toContain(':is-open="summaryOpen"')
+  })
+
+  it('allows the header auth menu to overflow without clipping', () => {
+    const header = css('components/AppHeader.vue')
+    expect(header).not.toMatch(/\.hero\s*\{[^}]*overflow:\s*hidden;/s)
+  })
+})

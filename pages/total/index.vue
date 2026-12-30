@@ -28,7 +28,17 @@
     </div>
 
     <section v-if="auth.user" class="dashboard-panel">
-      <ExpenseSummary :is-open="true" />
+      <button
+        class="summary-toggle"
+        type="button"
+        :aria-expanded="summaryOpen"
+        aria-controls="overview-summary-panel"
+        @click="summaryOpen = !summaryOpen"
+      >
+        <span class="summary-toggle-label">週／月／年統計</span>
+        <span class="summary-toggle-state">{{ summaryOpen ? '收合' : '展開' }}</span>
+      </button>
+      <ExpenseSummary id="overview-summary-panel" :is-open="summaryOpen" />
     </section>
 
     <main class="expense-main">
@@ -50,6 +60,7 @@ const accounts = useAccountsStore()
 const expenseListRef = ref<any>(null)
 const dataExportOpen = ref(false)
 const insightsOpen = ref(false)
+const summaryOpen = ref(false)
 
 useHead({
   title: '全消費總覽｜今晚吃哪家？',
@@ -87,6 +98,36 @@ watch(() => auth.user, () => {
 
 .dashboard-panel {
   margin-top: 12px;
+}
+
+.summary-toggle {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease-snappy), box-shadow 0.2s var(--ease-snappy);
+}
+
+.summary-toggle:hover {
+  border-color: var(--primary-light);
+  box-shadow: var(--shadow-glow);
+}
+
+.summary-toggle-state {
+  font-size: 12px;
+  color: var(--primary-light);
 }
 
 @media (max-width: 720px) {

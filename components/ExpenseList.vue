@@ -69,14 +69,6 @@
         </button>
         <button type="button" class="filter-chip clear-all" @click="clearAllChips">全部清除</button>
       </div>
-      <div class="visible-cashflow" aria-label="目前篩選的收支摘要">
-        <div class="cashflow-heading"><strong>目前篩選收支</strong><span>實際記帳金額 · 不含轉帳</span></div>
-        <div class="cashflow-figures" aria-live="polite">
-          <div><span>支出</span><strong data-testid="visible-expenses">{{ formatCurrency(visibleCashflow.expense) }}</strong></div>
-          <div><span>收入</span><strong data-testid="visible-income">{{ formatCurrency(visibleCashflow.income) }}</strong></div>
-          <div class="net-figure"><span>淨現金流</span><strong data-testid="visible-net">{{ formatCurrency(getCashflowNet(visibleCashflow)) }}</strong></div>
-        </div>
-      </div>
       <details v-if="priorPeriod && amountRange.valid" class="period-compare">
         <summary>同條件比較上一期間 <span>{{ priorPeriod.start }} 至 {{ priorPeriod.end }}</span></summary>
         <p>等長日期區間，保留其他篩選（含搜尋），不含轉帳；比較已載入紀錄。</p>
@@ -415,7 +407,7 @@
       </transition>
 
       <Transition name="selection-bar">
-        <div v-if="selectedCount > 0" class="selection-bar glass">
+        <div v-if="selectedCount > 0 && !hasOpenDialog" class="selection-bar glass">
           <div class="selection-info">
             <span class="selection-count">{{ selectedCount }}</span>
             <span class="selection-text">筆選取中</span>
@@ -958,6 +950,10 @@ watch(editingId, (v) => { if (v) vibrate(10) })
 watch(bulkModalOpen, (v) => { if (v) vibrate(10) })
 watch(bulkEditModalOpen, (v) => { if (v) vibrate(10) })
 watch(zibaoSettleModalOpen, (v) => { if (v) vibrate(10) })
+
+const hasOpenDialog = computed(() =>
+  bulkModalOpen.value || bulkEditModalOpen.value || zibaoSettleModalOpen.value || Boolean(editingId.value)
+)
 
 defineExpose({ openBulkDelete, openSettleModal })
 </script>
@@ -1944,7 +1940,7 @@ defineExpose({ openBulkDelete, openSettleModal })
   align-items: center;
   gap: 24px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-  z-index: 1000;
+  z-index: 200;
   width: auto;
   min-width: 280px;
   justify-content: space-between;
@@ -2182,13 +2178,6 @@ defineExpose({ openBulkDelete, openSettleModal })
   30% { transform: scale(1.2) skewX(5deg); opacity: 1; }
   100% { transform: scale(1) skewX(0); opacity: 1; }
 }
-.visible-cashflow { display:grid; gap:8px; border:1px solid var(--border); border-radius:12px; padding:12px; background:var(--card-bg,transparent); min-width:0; }
-.cashflow-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 10px; }
-.cashflow-heading strong { font-size:14px; }
-.cashflow-heading span,.cashflow-figures span { font-size:12px; color:var(--text-muted,#a9a9b2); }
-.cashflow-figures { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-.cashflow-figures>div { min-width:0; display:grid; gap:4px; }
-.cashflow-figures strong { font-variant-numeric:tabular-nums; font-size:clamp(14px,4vw,20px); overflow-wrap:anywhere; }
 .result-selection { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 .visible-selection { min-height:44px; padding:8px 14px; font-size:.83rem; white-space:normal; }
 .visible-selection[aria-pressed="true"] { border-color:var(--accent); }
